@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { CheckoutForm } from "@/components/checkout-form";
-import { ProductCover } from "@/components/product-cover";
+import { PurchaseSummary } from "@/components/purchase-summary";
 import { findProduct } from "@/lib/find-product";
-import { formatPrice } from "@/lib/format";
 
 interface CheckoutPageProps {
   params: Promise<{ productId: string }>;
@@ -24,13 +23,11 @@ export default async function CheckoutPage({ params }: CheckoutPageProps) {
           <h2 id="resumo" className="sr-only">
             Resumo da compra
           </h2>
-          <div className="flex items-end gap-5 border-b-8 border-ink">
-            <ProductCover slug={product.slug} className="w-24 shrink-0 sm:w-28" />
-            <div className="pb-3">
-              <p className="font-display text-xl leading-tight font-bold">{product.name}</p>
-              <p className="mt-1">{formatPrice(product.priceCents)}</p>
-            </div>
-          </div>
+          <PurchaseSummary
+            slug={product.slug}
+            name={product.name}
+            amountCents={product.priceCents}
+          />
           <p className="mt-4 text-base">
             O pagamento é simulado com Pix. Nenhum valor será cobrado.
           </p>

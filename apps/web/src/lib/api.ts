@@ -24,8 +24,6 @@ export class ApiError extends Error {
     readonly code: string,
     /** Campos inválidos, em `validation_error`. */
     readonly fields: FieldError[] = [],
-    /** Pagamento a retomar, em `payment_pending`. */
-    readonly paymentId?: string,
   ) {
     super(getErrorMessage(code));
   }
@@ -70,11 +68,11 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const data = parseJson(text);
   if (response.ok) return data as T;
 
-  const error = (data as { error?: { code?: string; details?: FieldError[]; paymentId?: string } })
+  const error = (data as { error?: { code?: string; details?: FieldError[] } })
     ?.error;
   // Com a API fora do ar, quem responde é o Next, sem o formato de erro dela.
   if (!error?.code) throw new ApiError("api_unavailable");
-  throw new ApiError(error.code, error.details, error.paymentId);
+  throw new ApiError(error.code, error.details);
 }
 
 function parseJson(text: string): unknown {
@@ -142,11 +140,6 @@ export function createPayment(orderId: string, idempotencyKey: string) {
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },
   });
-}
-
-/** Busca um pagamento da pessoa logada. */
-export function getPayment(id: string, signal?: AbortSignal) {
-  return request<Payment>(`/payments/${encodeURIComponent(id)}`, { signal });
 }
 
 /** Simula o desfecho de um pagamento. A rota só existe com os controles do sandbox ligados. */

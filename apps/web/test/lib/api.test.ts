@@ -76,15 +76,6 @@ describe("erros", () => {
     });
   });
 
-  it("informa o pagamento a retomar", async () => {
-    mockResponse(409, { error: { code: "payment_pending", message: "", paymentId: "pag-1" } });
-
-    await expect(createPayment("1", "k")).rejects.toMatchObject({
-      code: "payment_pending",
-      paymentId: "pag-1",
-    });
-  });
-
   it("usa um texto geral para um código desconhecido", async () => {
     mockResponse(500, { error: { code: "codigo_novo", message: "detalhe interno" } });
 
