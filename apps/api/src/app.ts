@@ -27,6 +27,8 @@ export interface AppOptions {
   paymentWebhookSecret: string;
   /** Registra a rota que simula o desfecho de um pagamento. Desligada por padrão. */
   paymentSandboxControls?: boolean;
+  /** Quantos proxies ficam entre o visitante e a API. Zero ignora o `X-Forwarded-For`. */
+  trustProxyHops?: number;
   /** Limite por IP. */
   requestsPerMinute?: number;
 }
@@ -39,9 +41,14 @@ export function createApp({
   webOrigin,
   paymentWebhookSecret,
   paymentSandboxControls = false,
+  trustProxyHops = 0,
   requestsPerMinute = 120,
 }: AppOptions): Express {
   const app = express();
+
+  // O site repassa as chamadas do navegador. Sem isto, todos os visitantes teriam o IP dele e
+  // dividiriam o mesmo limite de requisições.
+  app.set("trust proxy", trustProxyHops);
 
   // Primeiro, para registrar também as requisições recusadas pelos próximos middlewares.
   app.use(requestLogger(logger));

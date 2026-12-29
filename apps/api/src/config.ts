@@ -15,6 +15,8 @@ export interface ApiConfig {
   databaseUrl: string;
   webOrigin: string;
   logLevel: (typeof logLevels)[number];
+  /** Quantos proxies ficam entre o visitante e a API. */
+  trustProxyHops: number;
   gateway: { baseUrl: string; token: string; timeoutMs: number };
   /** Segredo que assina os eventos do webhook. */
   paymentWebhookSecret: string;
@@ -32,6 +34,7 @@ const envSchema = z.object({
       "use só protocolo, domínio e porta, sem barra no fim",
     ),
   LOG_LEVEL: z.enum(logLevels).default("info"),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
   GATEWAY_BASE_URL: z.url({ protocol: /^https?$/ }),
   GATEWAY_TOKEN: z.string(),
   GATEWAY_TIMEOUT_MS: z.coerce.number().int().min(1).max(60_000).default(5000),
@@ -78,6 +81,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): ApiConfig {
     databaseUrl: data.DATABASE_URL,
     webOrigin: data.WEB_ORIGIN,
     logLevel: data.LOG_LEVEL,
+    trustProxyHops: data.TRUST_PROXY_HOPS,
     gateway: {
       baseUrl: data.GATEWAY_BASE_URL,
       token: data.GATEWAY_TOKEN,

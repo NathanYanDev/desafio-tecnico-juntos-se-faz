@@ -16,6 +16,7 @@ const app = createApp({
   webOrigin: config.webOrigin,
   paymentWebhookSecret: config.paymentWebhookSecret,
   paymentSandboxControls: config.paymentSandboxControls,
+  trustProxyHops: config.trustProxyHops,
 });
 
 app.listen(config.port, (error) => {

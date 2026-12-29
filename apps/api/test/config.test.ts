@@ -19,6 +19,7 @@ describe("loadConfig", () => {
       databaseUrl,
       webOrigin: "http://localhost:3000",
       logLevel: "info",
+      trustProxyHops: 0,
       gateway: { baseUrl: gatewayUrl, token: "token", timeoutMs: 5000 },
       paymentWebhookSecret: webhookSecret,
       paymentSandboxControls: false,
@@ -43,6 +44,7 @@ describe("loadConfig", () => {
         API_PORT: "5000",
         WEB_ORIGIN: "https://loja.example",
         LOG_LEVEL: "warn",
+        TRUST_PROXY_HOPS: "1",
         GATEWAY_BASE_URL: "https://gateway.example/api/v1",
         GATEWAY_TOKEN: "outro-token",
         GATEWAY_TIMEOUT_MS: "800",
@@ -54,6 +56,7 @@ describe("loadConfig", () => {
       databaseUrl,
       webOrigin: "https://loja.example",
       logLevel: "warn",
+      trustProxyHops: 1,
       gateway: { baseUrl: "https://gateway.example/api/v1", token: "outro-token", timeoutMs: 800 },
       paymentWebhookSecret: "a".repeat(32),
       paymentSandboxControls: true,
@@ -79,6 +82,8 @@ describe("loadConfig", () => {
   );
 
   it.each([
+    ["TRUST_PROXY_HOPS", "-1"],
+    ["TRUST_PROXY_HOPS", "true"],
     ["GATEWAY_BASE_URL", undefined],
     ["GATEWAY_BASE_URL", "localhost:4010"],
     ["GATEWAY_TOKEN", ""],

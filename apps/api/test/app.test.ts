@@ -1,3 +1,4 @@
+import type { Express } from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { captureLogs } from "./helpers/log-capture.js";
@@ -42,6 +43,27 @@ describe("proteções HTTP", () => {
     });
     expect(response.headers).toHaveProperty("retry-after");
     await request(app).get("/health").expect(200);
+  });
+});
+
+describe("limite por IP atrás de um proxy", () => {
+  // O proxy acrescenta o IP de quem o chamou no fim da lista.
+  const getFrom = (app: Express, forwardedFor: string) =>
+    request(app).get("/qualquer").set("X-Forwarded-For", forwardedFor);
+
+  it("conta cada visitante separadamente e ignora IPs que ele mesmo informou", async () => {
+    const app = createTestApp({ requestsPerMinute: 1, trustProxyHops: 1 });
+
+    await getFrom(app, "203.0.113.1").expect(404);
+    await getFrom(app, "203.0.113.2").expect(404);
+    await getFrom(app, "198.51.100.9, 203.0.113.1").expect(429);
+  });
+
+  it("sem proxy configurado, ignora o header", async () => {
+    const app = createTestApp({ requestsPerMinute: 1 });
+
+    await getFrom(app, "203.0.113.1").expect(404);
+    await getFrom(app, "203.0.113.2").expect(429);
   });
 });
 
