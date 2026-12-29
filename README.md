@@ -1,5 +1,3 @@
-# Desafio Técnico - Juntos se Faz
-
 # Loja de produtos digitais
 
 Loja simples com checkout via Pix simulado, feita para o desafio técnico de Desenvolvedor Full Stack
@@ -16,7 +14,8 @@ Júnior da Juntos se Faz.
 
 ## Pagamento simulado
 
-Nenhum pagamento é real. O projeto utiliza um mock baseado na [documentação pública do gateway](https://www.juntosefaz.com.br/gateway/docs).
+Nenhum pagamento é real. O acesso ao sandbox oficial exigia pagamento, por isso optei por uma
+simulação. O projeto utiliza um mock baseado na [documentação pública do gateway](https://www.juntosefaz.com.br/gateway/docs).
 
 Limitação: a integração não foi testada contra o sandbox oficial.
 
