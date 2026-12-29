@@ -81,13 +81,17 @@ API, acesse `http://localhost:4000/health`.
 
 ## Rotas da API
 
-| Rota                | O que faz                                                                   |
-| ------------------- | --------------------------------------------------------------------------- |
-| `GET /health`       | Informa se a API está no ar                                                 |
-| `GET /products`     | Lista os produtos ativos. Aceita `page` e `pageSize` (padrão 12, máximo 50) |
-| `GET /products/:id` | Mostra um produto ativo                                                     |
+| Rota                  | O que faz                                                                   |
+| --------------------- | --------------------------------------------------------------------------- |
+| `GET /health`         | Informa se a API está no ar                                                 |
+| `POST /auth/register` | Cadastra com `email` e `password` e já abre a sessão                        |
+| `POST /auth/login`    | Abre a sessão                                                               |
+| `POST /auth/logout`   | Encerra a sessão atual                                                      |
+| `GET /auth/me`        | Mostra o usuário logado                                                     |
+| `GET /products`       | Lista os produtos ativos. Aceita `page` e `pageSize` (padrão 12, máximo 50) |
+| `GET /products/:id`   | Mostra um produto ativo                                                     |
 
-Preços são sempre em centavos.
+Preços são sempre em centavos. A sessão fica em um cookie `httpOnly` e dura 7 dias.
 
 ## Erros da API
 

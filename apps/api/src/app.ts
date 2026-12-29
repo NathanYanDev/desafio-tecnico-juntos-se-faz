@@ -1,8 +1,10 @@
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type Express } from "express";
 import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import type { Logger } from "pino";
+import { createAuthRouter } from "./auth/auth.routes.js";
 import type { PrismaClient } from "./generated/prisma/client.js";
 import { AppError } from "./http/app-error.js";
 import { handleError } from "./http/handle-error.js";
@@ -48,7 +50,10 @@ export function createApp({
     }),
   );
   app.use(express.json({ limit: "10kb" }));
+  app.use(cookieParser());
 
+  // O endereço do site indica se há HTTPS, requisito do cookie `Secure`.
+  app.use("/auth", createAuthRouter(prisma, webOrigin.startsWith("https:")));
   app.use("/products", createProductsRouter(prisma));
 
   app.use((_req, _res, next) => {
