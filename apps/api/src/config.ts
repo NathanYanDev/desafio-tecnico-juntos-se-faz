@@ -12,12 +12,14 @@ export const logLevels = [
 
 export interface ApiConfig {
   port: number;
+  databaseUrl: string;
   webOrigin: string;
   logLevel: (typeof logLevels)[number];
 }
 
 const envSchema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   WEB_ORIGIN: z
     .string()
     .refine(
@@ -58,6 +60,11 @@ export function loadConfig(env: NodeJS.ProcessEnv): ApiConfig {
     );
   }
 
-  const { API_PORT, WEB_ORIGIN, LOG_LEVEL } = result.data;
-  return { port: API_PORT, webOrigin: WEB_ORIGIN, logLevel: LOG_LEVEL };
+  const { API_PORT, DATABASE_URL, WEB_ORIGIN, LOG_LEVEL } = result.data;
+  return {
+    port: API_PORT,
+    databaseUrl: DATABASE_URL,
+    webOrigin: WEB_ORIGIN,
+    logLevel: LOG_LEVEL,
+  };
 }

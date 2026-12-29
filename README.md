@@ -79,6 +79,15 @@ pnpm dev
 Sobe a API em `http://localhost:4000` e o mock do gateway em `http://localhost:4010`. Para conferir a
 API, acesse `http://localhost:4000/health`.
 
+## Rotas da API
+
+| Rota            | O que faz                                                                     |
+| --------------- | ----------------------------------------------------------------------------- |
+| `GET /health`   | Informa se a API está no ar                                                   |
+| `GET /products` | Lista os produtos ativos. Aceita `page` e `pageSize` (padrão 12, máximo 50)   |
+
+Preços são sempre em centavos.
+
 ## Erros da API
 
 Todos seguem o mesmo formato. `details` só aparece em erros de validação:

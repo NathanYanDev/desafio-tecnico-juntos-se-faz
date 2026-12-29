@@ -1,15 +1,11 @@
-import { pino } from "pino";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { createApp } from "../src/app.js";
 import { captureLogs } from "./helpers/log-capture.js";
-
-const webOrigin = "http://localhost:3000";
-const logger = pino({ level: "silent" });
+import { createTestApp, webOrigin } from "./helpers/test-app.js";
 
 describe("GET /health", () => {
   it("responde 200", async () => {
-    const response = await request(createApp({ logger, webOrigin })).get("/health");
+    const response = await request(createTestApp()).get("/health");
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: "ok" });
@@ -18,14 +14,14 @@ describe("GET /health", () => {
 
 describe("proteções HTTP", () => {
   it("envia os headers do Helmet e não anuncia o Express", async () => {
-    const { headers } = await request(createApp({ logger, webOrigin })).get("/health");
+    const { headers } = await request(createTestApp()).get("/health");
 
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers).not.toHaveProperty("x-powered-by");
   });
 
   it("autoriza no CORS só a origem configurada", async () => {
-    const { headers } = await request(createApp({ logger, webOrigin }))
+    const { headers } = await request(createTestApp())
       .get("/health")
       .set("Origin", "https://outro-site.example");
 
@@ -35,7 +31,7 @@ describe("proteções HTTP", () => {
   });
 
   it("responde 429 acima do limite, sem afetar o /health", async () => {
-    const app = createApp({ logger, webOrigin, requestsPerMinute: 1 });
+    const app = createTestApp({ requestsPerMinute: 1 });
     await request(app).get("/qualquer").expect(404);
 
     const response = await request(app).get("/qualquer");
@@ -51,7 +47,7 @@ describe("proteções HTTP", () => {
 
 describe("erros da requisição", () => {
   it("responde 404 para rota inexistente", async () => {
-    const response = await request(createApp({ logger, webOrigin })).get("/nao-existe");
+    const response = await request(createTestApp()).get("/nao-existe");
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({
@@ -60,7 +56,7 @@ describe("erros da requisição", () => {
   });
 
   it("responde 400 para JSON inválido, sem repetir o conteúdo enviado", async () => {
-    const response = await request(createApp({ logger, webOrigin }))
+    const response = await request(createTestApp())
       .post("/qualquer")
       .type("json")
       .send("ana@example.com");
@@ -71,7 +67,7 @@ describe("erros da requisição", () => {
   });
 
   it("responde 413 para corpo acima de 10 KB", async () => {
-    const response = await request(createApp({ logger, webOrigin }))
+    const response = await request(createTestApp())
       .post("/qualquer")
       .send({ text: "a".repeat(10 * 1024) });
 
@@ -84,7 +80,7 @@ describe("log das requisições", () => {
   it("registra a requisição com o mesmo ID devolvido no header", async () => {
     const { logger, lines } = captureLogs();
 
-    const response = await request(createApp({ logger, webOrigin }))
+    const response = await request(createTestApp({ logger }))
       .get("/health")
       .set("X-Request-Id", "id-do-cliente");
 
@@ -101,7 +97,7 @@ describe("log das requisições", () => {
   it("não registra corpo, query, token nem cookie", async () => {
     const { logger, lines } = captureLogs();
 
-    await request(createApp({ logger, webOrigin }))
+    await request(createTestApp({ logger }))
       .post("/qualquer?busca=dado-query")
       .set("Authorization", "Bearer dado-token")
       .set("Cookie", "session=dado-cookie")

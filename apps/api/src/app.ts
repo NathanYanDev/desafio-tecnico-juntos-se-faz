@@ -3,11 +3,14 @@ import express, { type Express } from "express";
 import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import type { Logger } from "pino";
+import type { PrismaClient } from "./generated/prisma/client.js";
 import { AppError } from "./http/app-error.js";
 import { handleError } from "./http/handle-error.js";
 import { requestLogger } from "./http/request-logger.js";
+import { createProductsRouter } from "./products/products.routes.js";
 
 export interface AppOptions {
+  prisma: PrismaClient;
   logger: Logger;
   webOrigin: string;
   /** Limite por IP. */
@@ -15,7 +18,12 @@ export interface AppOptions {
 }
 
 /** Cria a API sem abrir porta, para os testes e o deploy decidirem como servi-la. */
-export function createApp({ logger, webOrigin, requestsPerMinute = 120 }: AppOptions): Express {
+export function createApp({
+  prisma,
+  logger,
+  webOrigin,
+  requestsPerMinute = 120,
+}: AppOptions): Express {
   const app = express();
 
   // Primeiro, para registrar também as requisições recusadas pelos próximos middlewares.
@@ -40,6 +48,8 @@ export function createApp({ logger, webOrigin, requestsPerMinute = 120 }: AppOpt
     }),
   );
   app.use(express.json({ limit: "10kb" }));
+
+  app.use("/products", createProductsRouter(prisma));
 
   app.use((_req, _res, next) => {
     next(new AppError(404, "route_not_found", "Rota não encontrada."));
