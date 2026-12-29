@@ -59,10 +59,11 @@ docker compose up -d --wait
 Sobe um PostgreSQL 17 em `localhost:5432` e espera até ele aceitar conexões. Os dados ficam em um
 volume e continuam lá depois de `docker compose down`. Para apagá-los, use `docker compose down -v`.
 
-Com o banco no ar, crie as tabelas:
+Com o banco no ar, crie as tabelas e cadastre os produtos de demonstração:
 
 ```bash
 pnpm --filter @loja/api db:deploy
+pnpm --filter @loja/api db:seed
 ```
 
 Os testes da API também precisam do PostgreSQL no ar. Eles usam um banco próprio, `loja_test`, criado
@@ -82,4 +83,5 @@ Banco de dados, com `pnpm --filter @loja/api <comando>`:
 | Comando      | O que faz                                                    |
 | ------------ | ------------------------------------------------------------ |
 | `db:deploy`  | Aplica as migrations existentes                              |
+| `db:seed`    | Cadastra ou atualiza os produtos de demonstração             |
 | `db:migrate` | Cria e aplica uma migration depois de alterar o schema       |

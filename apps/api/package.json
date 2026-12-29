@@ -7,6 +7,7 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed/run.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
