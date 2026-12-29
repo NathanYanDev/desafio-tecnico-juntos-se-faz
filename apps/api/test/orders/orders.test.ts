@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import type { OrderStatus } from "../../src/generated/prisma/client.js";
 import {
   clearDatabase,
   createLoggedInAgent,
@@ -110,6 +111,85 @@ describe("POST /orders", () => {
 
     expect(response.status).toBe(422);
     expect(response.body.error).toMatchObject({ code: "validation_error", details: [{ field }] });
+  });
+});
+
+describe("GET /orders", () => {
+  /** Grava um pedido direto no banco, para o teste escolher dono, status e data. */
+  async function saveOrder(
+    data: { email?: string; status?: OrderStatus; createdAt?: Date } = {},
+  ): Promise<string> {
+    const { email = "ana@example.com", ...order } = data;
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    const product = await createProduct();
+    const { id } = await prisma.order.create({
+      data: { userId: user.id, productId: product.id, amountCents: 3990, ...customer, ...order },
+    });
+    return id;
+  }
+
+  const getIds = (response: request.Response) =>
+    response.body.items.map(({ id }: { id: string }) => id);
+
+  it("lista só os pedidos do usuário, sem os dados do comprador", async () => {
+    await createLoggedInAgent(app, "bia@example.com");
+    await saveOrder({ email: "bia@example.com" });
+    const id = await saveOrder();
+
+    const response = await ana.get("/orders");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      items: [
+        {
+          id,
+          status: "pending_payment",
+          amountCents: 3990,
+          createdAt: expect.any(String),
+          product: { id: expect.any(String), name: "E-book" },
+        },
+      ],
+      page: 1,
+      pageSize: 12,
+      total: 1,
+    });
+  });
+
+  it("divide em páginas, do mais recente ao mais antigo", async () => {
+    const middle = await saveOrder({ createdAt: new Date("2026-01-02") });
+    const oldest = await saveOrder({ createdAt: new Date("2026-01-01") });
+    const newest = await saveOrder({ createdAt: new Date("2026-01-03") });
+
+    const first = await ana.get("/orders?pageSize=2");
+    const second = await ana.get("/orders?pageSize=2&page=2");
+
+    expect(getIds(first)).toEqual([newest, middle]);
+    expect(getIds(second)).toEqual([oldest]);
+    expect(second.body).toMatchObject({ page: 2, pageSize: 2, total: 3 });
+  });
+
+  it("filtra por status, inclusive no total", async () => {
+    await saveOrder();
+    const paid = await saveOrder({ status: "paid" });
+
+    const response = await ana.get("/orders?status=paid");
+
+    expect(getIds(response)).toEqual([paid]);
+    expect(response.body.total).toBe(1);
+  });
+
+  it.each(["status=pago", "page=0", "pageSize=51"])("responde 400 para %s", async (query) => {
+    const response = await ana.get(`/orders?${query}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toMatchObject({
+      code: "invalid_request",
+      details: [{ field: query.split("=")[0] }],
+    });
+  });
+
+  it("responde 401 sem login", async () => {
+    await request(app).get("/orders").expect(401);
   });
 });
 

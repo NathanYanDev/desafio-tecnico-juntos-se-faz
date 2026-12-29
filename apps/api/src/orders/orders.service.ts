@@ -1,7 +1,7 @@
-import type { PrismaClient } from "../generated/prisma/client.js";
+import type { OrderStatus, PrismaClient } from "../generated/prisma/client.js";
 import { AppError } from "../http/app-error.js";
 import { getProduct } from "../products/products.service.js";
-import { findUserOrder, insertOrder } from "./orders.repository.js";
+import { countUserOrders, findUserOrder, findUserOrders, insertOrder } from "./orders.repository.js";
 
 export interface OrderInput {
   productId: string;
@@ -39,4 +39,21 @@ export async function getOrder(prisma: PrismaClient, userId: string, id: string)
   // A consulta traz no máximo um pagamento: o mais recente.
   const { payments, ...data } = order;
   return { ...data, payment: payments[0] ?? null };
+}
+
+export interface OrderListQuery {
+  status?: OrderStatus | undefined;
+  page: number;
+  pageSize: number;
+}
+
+/** Lista uma página dos pedidos do usuário, com filtro opcional por status. */
+export async function listOrders(
+  prisma: PrismaClient,
+  userId: string,
+  { status, page, pageSize }: OrderListQuery,
+) {
+  const items = await findUserOrders(prisma, userId, status, (page - 1) * pageSize, pageSize);
+  const total = await countUserOrders(prisma, userId, status);
+  return { items, page, pageSize, total };
 }
