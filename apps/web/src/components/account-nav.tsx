@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { logout } from "@/lib/api";
 import { getAccountHref } from "@/lib/return-path";
 import { useSession } from "./session-provider";
@@ -33,8 +33,12 @@ export function AccountNav() {
     setFailed(false);
     try {
       await logout();
-      setUser(null);
-      router.push("/");
+      // Juntas em uma transição, as duas mudanças aparecem ao mesmo tempo. Separadas, uma tela que
+      // exige login veria a pessoa sair antes da troca de página e a levaria ao login.
+      startTransition(() => {
+        router.push("/");
+        setUser(null);
+      });
     } catch {
       setFailed(true);
     }
@@ -43,6 +47,9 @@ export function AccountNav() {
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-6">
       {failed && <span role="alert">Não foi possível sair. Tente de novo.</span>}
+      <Link href="/pedidos" className="text-pen underline">
+        Pedidos
+      </Link>
       <button type="button" onClick={handleLogout} className="cursor-pointer text-pen underline">
         Sair
       </button>

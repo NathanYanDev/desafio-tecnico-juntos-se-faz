@@ -68,8 +68,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const data = parseJson(text);
   if (response.ok) return data as T;
 
-  const error = (data as { error?: { code?: string; details?: FieldError[] } })
-    ?.error;
+  const error = (data as { error?: { code?: string; details?: FieldError[] } })?.error;
   // Com a API fora do ar, quem responde é o Next, sem o formato de erro dela.
   if (!error?.code) throw new ApiError("api_unavailable");
   throw new ApiError(error.code, error.details);
