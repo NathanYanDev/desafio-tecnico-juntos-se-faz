@@ -4,7 +4,7 @@ import { requireUser } from "../auth/session-cookie.js";
 import type { PaymentGateway } from "../gateway/payment-gateway.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { validateRequest } from "../http/validate-request.js";
-import { createPayment } from "./payments.service.js";
+import { createPayment, getPayment } from "./payments.service.js";
 
 const idParamsSchema = z.object({ id: z.uuid("ID inválido") });
 
@@ -31,6 +31,12 @@ export function createPaymentsRouter(prisma: PrismaClient, gateway: PaymentGatew
       headers["Idempotency-Key"],
     );
     res.status(created ? 201 : 200).json(payment);
+  });
+
+  router.get("/payments/:id", async (req, res) => {
+    const user = await requireUser(prisma, req);
+    const { id } = validateRequest(idParamsSchema, req.params);
+    res.json(await getPayment(prisma, user.id, id));
   });
 
   return router;

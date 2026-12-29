@@ -52,6 +52,11 @@ export function getPaymentById(prisma: PrismaClient, id: string) {
   return prisma.payment.findUniqueOrThrow({ where: { id }, select: paymentFields });
 }
 
+/** Busca um pagamento do usuário. `null` se ele não existir ou for de um pedido de outra pessoa. */
+export function findUserPayment(prisma: PrismaClient, userId: string, id: string) {
+  return prisma.payment.findUnique({ where: { id, order: { userId } }, select: paymentFields });
+}
+
 // Pagamento que o gateway ainda não confirmou. As duas gravações abaixo só valem nesse estado, porque
 // outra requisição com a mesma chave pode ter terminado antes.
 const unconfirmed = { status: "pending", gatewayPaymentId: null } as const;

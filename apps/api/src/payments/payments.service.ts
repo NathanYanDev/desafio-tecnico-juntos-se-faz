@@ -7,6 +7,7 @@ import {
   findOrderToPay,
   findPaymentByKey,
   findPendingPayment,
+  findUserPayment,
   getPaymentById,
   insertPayment,
   lockOrder,
@@ -41,6 +42,18 @@ export async function createPayment(
 
   // Relido do banco porque outra requisição com a mesma chave pode ter gravado primeiro.
   return { payment: toPublicPayment(await getPaymentById(prisma, payment.id)), created };
+}
+
+/**
+ * Devolve um pagamento do usuário como está no banco. O gateway não é consultado, porque não guarda
+ * estado e responderia sempre `pending`.
+ *
+ * @throws {AppError} 404 `payment_not_found`. Vale também para o pagamento de outra pessoa.
+ */
+export async function getPayment(prisma: PrismaClient, userId: string, id: string) {
+  const payment = await findUserPayment(prisma, userId, id);
+  if (!payment) throw new AppError(404, "payment_not_found", "Pagamento não encontrado.");
+  return toPublicPayment(payment);
 }
 
 /** Encontra o pagamento da chave ou grava um novo, com o pedido travado. */

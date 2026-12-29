@@ -95,6 +95,7 @@ API, acesse `http://localhost:4000/health`. A documentação interativa fica em
 | `GET /orders`               | Lista os pedidos do usuário. Aceita `status`, `page` e `pageSize`. Exige login |
 | `GET /orders/:id`           | Mostra um pedido do usuário e o último pagamento. Exige login                  |
 | `POST /orders/:id/payments` | Cria o pagamento Pix do pedido. Exige login e `Idempotency-Key`                |
+| `GET /payments/:id`         | Mostra um pagamento do usuário, lido do banco. Exige login                     |
 
 Preços são sempre em centavos. A sessão fica em um cookie `httpOnly` e dura 7 dias.
 

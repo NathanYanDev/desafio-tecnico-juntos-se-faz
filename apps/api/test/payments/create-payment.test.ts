@@ -3,42 +3,13 @@ import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { PaymentGatewayError } from "../../src/gateway/errors.js";
 import { HttpPaymentGateway } from "../../src/gateway/http-payment-gateway.js";
-import type { PaymentGateway } from "../../src/gateway/payment-gateway.js";
 import { startGatewayMock } from "../helpers/gateway-mock.js";
+import { createOrder, pay, setup } from "../helpers/payments.js";
 import { startServer } from "../helpers/start-server.js";
-import {
-  clearDatabase,
-  createLoggedInAgent,
-  createProduct,
-  createTestApp,
-  prisma,
-} from "../helpers/test-app.js";
-
-type Agent = Awaited<ReturnType<typeof createLoggedInAgent>>;
+import { clearDatabase, createLoggedInAgent, prisma } from "../helpers/test-app.js";
 
 beforeEach(clearDatabase);
 afterAll(() => prisma.$disconnect());
-
-async function createOrder(agent: Agent): Promise<string> {
-  const { id: productId } = await createProduct({ priceCents: 3990 });
-  const { body } = await agent
-    .post("/orders")
-    .send({ productId, customerName: "Ana Souza", customerEmail: "ana@example.com" })
-    .expect(201);
-  return body.id;
-}
-
-/** Cria a API com o gateway informado, uma usuária logada e um pedido dela. */
-async function setup(gateway: PaymentGateway) {
-  const app = createTestApp({ gateway, requestsPerMinute: 1000 });
-  const ana = await createLoggedInAgent(app, "ana@example.com");
-  return { app, ana, orderId: await createOrder(ana) };
-}
-
-// `async` faz a requisição partir já na chamada. O Supertest sozinho só a envia no `await`.
-async function pay(agent: Agent, orderId: string, key: string = randomUUID()) {
-  return await agent.post(`/orders/${orderId}/payments`).set("Idempotency-Key", key);
-}
 
 describe("POST /orders/:id/payments", () => {
   it("cria o pagamento pendente com o valor do pedido e o código Pix", async () => {

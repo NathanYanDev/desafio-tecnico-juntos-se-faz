@@ -212,6 +212,21 @@ export const openApiDocument: JsonObject = {
         },
       },
     },
+    "/payments/{id}": {
+      get: {
+        tags: ["Pagamentos"],
+        summary: "Mostra um pagamento do usuário",
+        description: "Lê o banco da loja, sem consultar o gateway, que não guarda estado.",
+        security: requiresSession,
+        parameters: [idParam],
+        responses: {
+          200: ok("Pagamento", "Payment"),
+          400: invalidRequest,
+          401: unauthenticated,
+          404: error("`payment_not_found`: não existe ou é de outra pessoa"),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: { session: { type: "apiKey", in: "cookie", name: "session" } },
