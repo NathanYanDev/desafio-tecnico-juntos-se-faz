@@ -1,0 +1,51 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { logout } from "@/lib/api";
+import { getAccountHref } from "@/lib/return-path";
+import { useSession } from "./session-provider";
+
+/** Parte do cabeçalho que muda com o login. */
+export function AccountNav() {
+  const { user, setUser } = useSession();
+  const pathname = usePathname();
+  const router = useRouter();
+  const [failed, setFailed] = useState(false);
+
+  // Enquanto não se sabe, nada aparece: mostrar "Entrar" a quem já entrou seria pior.
+  if (user === undefined) return null;
+
+  if (user === null) {
+    const isAccountPage = pathname === "/entrar" || pathname === "/cadastro";
+    return (
+      <Link
+        href={getAccountHref("/entrar", isAccountPage ? "/" : pathname)}
+        className="text-pen underline"
+      >
+        Entrar
+      </Link>
+    );
+  }
+
+  async function handleLogout() {
+    setFailed(false);
+    try {
+      await logout();
+      setUser(null);
+      router.push("/");
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-x-6">
+      {failed && <span role="alert">Não foi possível sair. Tente de novo.</span>}
+      <button type="button" onClick={handleLogout} className="cursor-pointer text-pen underline">
+        Sair
+      </button>
+    </div>
+  );
+}

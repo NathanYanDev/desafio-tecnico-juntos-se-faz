@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Atkinson_Hyperlegible, Bricolage_Grotesque } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AccountNav } from "@/components/account-nav";
+import { SessionProvider } from "@/components/session-provider";
 import "./globals.css";
 
 const atkinson = Atkinson_Hyperlegible({
@@ -27,14 +29,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           Ir para o conteúdo
         </a>
-        <header className="mx-auto w-full max-w-5xl px-5 py-6">
-          <Link href="/" className="font-display text-2xl font-bold">
-            Estante
-          </Link>
-        </header>
-        <main id="conteudo" tabIndex={-1} className="mx-auto w-full max-w-5xl grow px-5 py-8">
-          {children}
-        </main>
+        <SessionProvider>
+          <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-6 px-5 py-6">
+            <Link href="/" className="font-display text-2xl font-bold">
+              Estante
+            </Link>
+            <AccountNav />
+          </header>
+          <main id="conteudo" tabIndex={-1} className="mx-auto w-full max-w-5xl grow px-5 py-8">
+            {children}
+          </main>
+        </SessionProvider>
         <footer className="mx-auto w-full max-w-5xl px-5 py-8 text-base">
           Loja de demonstração. Os produtos são fictícios e nenhum pagamento é real.
         </footer>
