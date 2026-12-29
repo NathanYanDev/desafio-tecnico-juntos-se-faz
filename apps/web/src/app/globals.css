@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme {
+  /* Página e texto */
+  --color-paper: #f3f6fb;
+  --color-ink: #1b2440;
+  /* Azul de caneta: só para o que se pode clicar */
+  --color-pen: #2743c9;
+  --color-pen-dark: #1c3194;
+  /* Capas dos produtos */
+  --color-marker: #ffd84d;
+  --color-board: #1f6b52;
+  --color-magenta: #b8266b;
+
+  --font-sans: var(--font-atkinson), system-ui, sans-serif;
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-lg leading-relaxed text-ink;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display leading-tight font-bold text-balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-pen);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
