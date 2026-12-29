@@ -1,7 +1,7 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 
 // Só o que a loja mostra. Um campo novo na tabela não aparece na API sem passar por aqui.
-const publicFields = { id: true, name: true, description: true, priceCents: true };
+const publicFields = { id: true, slug: true, name: true, description: true, priceCents: true };
 
 /** Busca um trecho dos produtos ativos, em ordem alfabética. */
 export function findActiveProducts(prisma: PrismaClient, skip: number, take: number) {

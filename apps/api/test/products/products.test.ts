@@ -10,14 +10,14 @@ afterAll(() => prisma.$disconnect());
 
 describe("GET /products", () => {
   it("lista os produtos ativos só com os campos públicos", async () => {
-    const { id } = await createProduct();
+    const { id, slug } = await createProduct();
     await createProduct({ active: false });
 
     const response = await request(app).get("/products");
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      items: [{ id, name: "E-book", description: "Descrição", priceCents: 3990 }],
+      items: [{ id, slug, name: "E-book", description: "Descrição", priceCents: 3990 }],
       page: 1,
       pageSize: 12,
       total: 1,
@@ -70,7 +70,7 @@ describe("GET /products", () => {
 
 describe("GET /products/:id", () => {
   it("devolve o produto só com os campos públicos", async () => {
-    const { id } = await createProduct();
+    const { id, slug } = await createProduct();
     await createProduct({ name: "Outro produto" });
 
     const response = await request(app).get(`/products/${id}`);
@@ -78,6 +78,7 @@ describe("GET /products/:id", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       id,
+      slug,
       name: "E-book",
       description: "Descrição",
       priceCents: 3990,

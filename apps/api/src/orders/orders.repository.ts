@@ -6,7 +6,7 @@ const summaryFields = {
   status: true,
   amountCents: true,
   createdAt: true,
-  product: { select: { id: true, name: true } },
+  product: { select: { id: true, slug: true, name: true } },
 };
 
 const orderFields = {

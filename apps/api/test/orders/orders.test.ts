@@ -33,7 +33,7 @@ describe("POST /orders", () => {
       status: "pending_payment",
       amountCents: 3990,
       createdAt: expect.any(String),
-      product: { id: product.id, name: product.name },
+      product: { id: product.id, slug: product.slug, name: product.name },
       payment: null,
     });
     const user = await prisma.user.findFirstOrThrow();
@@ -146,7 +146,7 @@ describe("GET /orders", () => {
           status: "pending_payment",
           amountCents: 3990,
           createdAt: expect.any(String),
-          product: { id: expect.any(String), name: "E-book" },
+          product: { id: expect.any(String), slug: expect.any(String), name: "E-book" },
         },
       ],
       page: 1,
@@ -230,7 +230,7 @@ describe("GET /orders/:id", () => {
       status: "pending_payment",
       amountCents: 3990,
       createdAt: expect.any(String),
-      product: { id: expect.any(String), name: "E-book" },
+      product: { id: expect.any(String), slug: expect.any(String), name: "E-book" },
       payment: { id: last.id, status: "pending", pixCode: "PIX" },
     });
   });

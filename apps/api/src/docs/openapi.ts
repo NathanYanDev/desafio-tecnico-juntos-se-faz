@@ -9,6 +9,11 @@ const error = (description: string) => ({ description, content: json(ref("Error"
 const body = (schema: string) => ({ required: true, content: json(ref(schema)) });
 
 const uuid = { type: "string", format: "uuid" };
+const slug = {
+  type: "string",
+  description: "Nome curto e fixo, usado pela interface para escolher a capa",
+  example: "guia-pratico-de-git",
+};
 const cents = { type: "integer", minimum: 1, description: "Valor em centavos", example: 3990 };
 const email = { type: "string", format: "email", maxLength: 254, example: "ana@example.com" };
 const paymentStatus = {
@@ -43,8 +48,8 @@ const orderProperties = {
   createdAt: { type: "string", format: "date-time" },
   product: {
     type: "object",
-    required: ["id", "name"],
-    properties: { id: uuid, name: { type: "string" } },
+    required: ["id", "slug", "name"],
+    properties: { id: uuid, slug, name: { type: "string" } },
   },
 };
 const orderRequired = Object.keys(orderProperties);
@@ -302,9 +307,10 @@ export const openApiDocument: JsonObject = {
       },
       Product: {
         type: "object",
-        required: ["id", "name", "description", "priceCents"],
+        required: ["id", "slug", "name", "description", "priceCents"],
         properties: {
           id: uuid,
+          slug,
           name: { type: "string", example: "Guia prático de Git" },
           description: { type: "string" },
           priceCents: cents,
