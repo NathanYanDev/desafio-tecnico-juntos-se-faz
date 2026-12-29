@@ -250,6 +250,32 @@ export const openApiDocument: JsonObject = {
         },
       },
     },
+    "/webhooks/payments": {
+      post: {
+        tags: ["Pagamentos"],
+        summary: "Recebe um evento de pagamento assinado",
+        description:
+          "Formato e assinatura definidos por este projeto, porque o gateway não documenta eventos. Repetir um evento não tem efeito.",
+        parameters: [
+          {
+            name: "X-Webhook-Signature",
+            in: "header",
+            required: true,
+            description: "HMAC-SHA256 do corpo bruto, em hexadecimal",
+            schema: { type: "string" },
+          },
+        ],
+        requestBody: body("PaymentEvent"),
+        responses: {
+          200: ok("Evento aplicado, ou já aplicado antes", "WebhookReceipt"),
+          400: error("`invalid_json`"),
+          401: error("`invalid_signature`: ausente ou não corresponde ao corpo"),
+          404: error("`payment_not_found`"),
+          409: error("`payment_already_final`: terminou em outro status"),
+          422: invalidBody,
+        },
+      },
+    },
   },
   components: {
     securitySchemes: { session: { type: "apiKey", in: "cookie", name: "session" } },
@@ -313,6 +339,22 @@ export const openApiDocument: JsonObject = {
             },
           },
         },
+      },
+      PaymentEvent: {
+        type: "object",
+        required: ["gatewayPaymentId", "status"],
+        properties: {
+          gatewayPaymentId: { type: "string", example: "payments_0123456789abcdef" },
+          status: {
+            type: "string",
+            enum: ["approved", "declined", "failed", "cancelled", "expired"],
+          },
+        },
+      },
+      WebhookReceipt: {
+        type: "object",
+        required: ["received"],
+        properties: { received: { type: "boolean" } },
       },
       SimulationInput: {
         type: "object",

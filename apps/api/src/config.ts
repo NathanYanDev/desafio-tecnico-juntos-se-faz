@@ -16,6 +16,8 @@ export interface ApiConfig {
   webOrigin: string;
   logLevel: (typeof logLevels)[number];
   gateway: { baseUrl: string; token: string; timeoutMs: number };
+  /** Segredo que assina os eventos do webhook. */
+  paymentWebhookSecret: string;
   /** Registra a rota que simula o desfecho de um pagamento. */
   paymentSandboxControls: boolean;
 }
@@ -33,6 +35,8 @@ const envSchema = z.object({
   GATEWAY_BASE_URL: z.url({ protocol: /^https?$/ }),
   GATEWAY_TOKEN: z.string(),
   GATEWAY_TIMEOUT_MS: z.coerce.number().int().min(1).max(60_000).default(5000),
+  // Um segredo curto poderia ser descoberto por tentativa.
+  PAYMENT_WEBHOOK_SECRET: z.string().min(32),
   // Só "true" e "false": um valor como "0" ou "sim" falha ao iniciar, em vez de ser interpretado.
   PAYMENT_SANDBOX_CONTROLS: z.enum(["true", "false"]).default("false"),
 });
@@ -79,6 +83,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): ApiConfig {
       token: data.GATEWAY_TOKEN,
       timeoutMs: data.GATEWAY_TIMEOUT_MS,
     },
+    paymentWebhookSecret: data.PAYMENT_WEBHOOK_SECRET,
     paymentSandboxControls: data.PAYMENT_SANDBOX_CONTROLS === "true",
   };
 }

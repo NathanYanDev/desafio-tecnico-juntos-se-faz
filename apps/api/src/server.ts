@@ -14,6 +14,7 @@ const app = createApp({
   logger,
   gateway,
   webOrigin: config.webOrigin,
+  paymentWebhookSecret: config.paymentWebhookSecret,
   paymentSandboxControls: config.paymentSandboxControls,
 });
 

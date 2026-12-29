@@ -3,11 +3,13 @@ import { loadConfig } from "../src/config.js";
 
 const databaseUrl = "postgresql://loja:loja@localhost:5432/loja";
 const gatewayUrl = "http://localhost:4010/gateway/api/v1";
+const webhookSecret = "segredo-de-teste-com-32-caracteres";
 const env = {
   DATABASE_URL: databaseUrl,
   WEB_ORIGIN: "http://localhost:3000",
   GATEWAY_BASE_URL: gatewayUrl,
   GATEWAY_TOKEN: "token",
+  PAYMENT_WEBHOOK_SECRET: webhookSecret,
 };
 
 describe("loadConfig", () => {
@@ -18,6 +20,7 @@ describe("loadConfig", () => {
       webOrigin: "http://localhost:3000",
       logLevel: "info",
       gateway: { baseUrl: gatewayUrl, token: "token", timeoutMs: 5000 },
+      paymentWebhookSecret: webhookSecret,
       paymentSandboxControls: false,
     };
 
@@ -43,6 +46,7 @@ describe("loadConfig", () => {
         GATEWAY_BASE_URL: "https://gateway.example/api/v1",
         GATEWAY_TOKEN: "outro-token",
         GATEWAY_TIMEOUT_MS: "800",
+        PAYMENT_WEBHOOK_SECRET: "a".repeat(32),
         PAYMENT_SANDBOX_CONTROLS: "true",
       }),
     ).toEqual({
@@ -51,6 +55,7 @@ describe("loadConfig", () => {
       webOrigin: "https://loja.example",
       logLevel: "warn",
       gateway: { baseUrl: "https://gateway.example/api/v1", token: "outro-token", timeoutMs: 800 },
+      paymentWebhookSecret: "a".repeat(32),
       paymentSandboxControls: true,
     });
   });
@@ -78,6 +83,8 @@ describe("loadConfig", () => {
     ["GATEWAY_BASE_URL", "localhost:4010"],
     ["GATEWAY_TOKEN", ""],
     ["GATEWAY_TIMEOUT_MS", "0"],
+    ["PAYMENT_WEBHOOK_SECRET", undefined],
+    ["PAYMENT_WEBHOOK_SECRET", "a".repeat(31)],
     ["PAYMENT_SANDBOX_CONTROLS", "1"],
   ])("recusa %s com valor %s", (name, value) => {
     expect(() => loadConfig({ ...env, [name]: value })).toThrow(new RegExp(name));

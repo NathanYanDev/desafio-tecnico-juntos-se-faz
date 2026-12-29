@@ -15,6 +15,7 @@ import { requestLogger } from "./http/request-logger.js";
 import { createOrdersRouter } from "./orders/orders.routes.js";
 import { createPaymentsRouter } from "./payments/payments.routes.js";
 import { createSandboxRouter } from "./payments/sandbox.routes.js";
+import { createWebhookRouter } from "./payments/webhook.routes.js";
 import { createProductsRouter } from "./products/products.routes.js";
 
 export interface AppOptions {
@@ -22,6 +23,8 @@ export interface AppOptions {
   logger: Logger;
   gateway: PaymentGateway;
   webOrigin: string;
+  /** Segredo que assina os eventos do webhook. */
+  paymentWebhookSecret: string;
   /** Registra a rota que simula o desfecho de um pagamento. Desligada por padrão. */
   paymentSandboxControls?: boolean;
   /** Limite por IP. */
@@ -34,6 +37,7 @@ export function createApp({
   logger,
   gateway,
   webOrigin,
+  paymentWebhookSecret,
   paymentSandboxControls = false,
   requestsPerMinute = 120,
 }: AppOptions): Express {
@@ -60,6 +64,8 @@ export function createApp({
       },
     }),
   );
+  // Antes do express.json: a assinatura é conferida sobre o corpo original.
+  app.use("/webhooks", createWebhookRouter(prisma, paymentWebhookSecret));
   app.use(express.json({ limit: "10kb" }));
   app.use(cookieParser());
 

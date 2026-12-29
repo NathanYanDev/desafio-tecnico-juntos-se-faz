@@ -57,6 +57,11 @@ export function findUserPayment(prisma: PrismaClient, userId: string, id: string
   return prisma.payment.findUnique({ where: { id, order: { userId } }, select: paymentFields });
 }
 
+/** Busca um pagamento pelo ID que o gateway deu a ele. */
+export function findPaymentByGatewayId(prisma: PrismaClient, gatewayPaymentId: string) {
+  return prisma.payment.findUnique({ where: { gatewayPaymentId }, select: paymentFields });
+}
+
 /** Muda o status de um pagamento, só se ele estiver pendente. Devolve `false` se não estava. */
 export async function updatePendingPayment(
   tx: Prisma.TransactionClient,

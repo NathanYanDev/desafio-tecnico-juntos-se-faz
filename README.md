@@ -97,6 +97,7 @@ API, acesse `http://localhost:4000/health`. A documentação interativa fica em
 | `POST /orders/:id/payments`           | Cria o pagamento Pix do pedido. Exige login e `Idempotency-Key`                |
 | `GET /payments/:id`                   | Mostra um pagamento do usuário, lido do banco. Exige login                     |
 | `POST /sandbox/payments/:id/simulate` | Simula o desfecho do pagamento com `action`. Exige login                       |
+| `POST /webhooks/payments`             | Recebe um evento de pagamento. Exige assinatura                                |
 
 Preços são sempre em centavos. A sessão fica em um cookie `httpOnly` e dura 7 dias.
 
@@ -134,6 +135,28 @@ ao gateway e grava o status que ele devolver:
 
 Repetir a mesma ação não tem efeito. Outra ação em um pagamento já encerrado responde 409
 `payment_already_final`. Se o gateway falhar, o pagamento não muda.
+
+### Webhook de pagamento
+
+A documentação do gateway não define envio de eventos nem assinatura. O endereço, o formato e a
+assinatura abaixo são deste projeto, e o mock não envia eventos.
+
+`POST /webhooks/payments` recebe o ID do pagamento no gateway e o status final (`approved`,
+`declined`, `failed`, `cancelled` ou `expired`):
+
+```json
+{ "gatewayPaymentId": "payments_0123456789abcdef", "status": "approved" }
+```
+
+O header `X-Webhook-Signature` leva o HMAC-SHA256 do corpo bruto, em hexadecimal, calculado com
+`PAYMENT_WEBHOOK_SECRET`. O efeito no pedido é o mesmo da simulação, e `failed` também permite nova
+tentativa. Repetir um evento não tem efeito.
+
+Para enviar um evento à API local, use o ID que aparece no fim do `pixCode`:
+
+```bash
+pnpm --filter @loja/api webhook:send payments_0123456789abcdef approved
+```
 
 ## Erros da API
 

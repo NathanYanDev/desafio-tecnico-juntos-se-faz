@@ -1,11 +1,12 @@
 import { expectedStatusByAction } from "../gateway/action-status.js";
 import { PaymentGatewayError } from "../gateway/errors.js";
 import type { PaymentGateway, SimulationAction } from "../gateway/payment-gateway.js";
-import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
+import { Prisma, type PaymentStatus, type PrismaClient } from "../generated/prisma/client.js";
 import { AppError } from "../http/app-error.js";
 import {
   failUnconfirmedPayment,
   findOrderToPay,
+  findPaymentByGatewayId,
   findPaymentByKey,
   findPendingPayment,
   findUserPayment,
@@ -91,6 +92,21 @@ export async function simulatePayment(
 
   const status = await callSimulation(gateway, payment.gatewayPaymentId, action);
   return toPublicPayment(await transitionPayment(prisma, payment, status));
+}
+
+/**
+ * Aplica o status informado por um evento do webhook. Repetir o evento não tem efeito.
+ *
+ * @throws {AppError} 404 `payment_not_found` ou 409 `payment_already_final`.
+ */
+export async function applyPaymentEvent(
+  prisma: PrismaClient,
+  gatewayPaymentId: string,
+  status: PaymentStatus,
+): Promise<void> {
+  const payment = await findPaymentByGatewayId(prisma, gatewayPaymentId);
+  if (!payment) throw new AppError(404, "payment_not_found", "Pagamento não encontrado.");
+  await transitionPayment(prisma, payment, status);
 }
 
 async function callSimulation(

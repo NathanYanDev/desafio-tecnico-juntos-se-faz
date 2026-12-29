@@ -20,8 +20,8 @@ describe("/docs", () => {
     expect(response.text).toContain("API da loja de produtos digitais");
   });
 
-  it("documenta as 13 rotas da API", () => {
-    expect(operations).toHaveLength(13);
+  it("documenta as 14 rotas da API", () => {
+    expect(operations).toHaveLength(14);
   });
 
   it.each(operations)("%s %s existe na API", async (method, path) => {

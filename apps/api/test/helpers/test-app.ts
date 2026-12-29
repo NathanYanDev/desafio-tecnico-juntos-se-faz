@@ -12,6 +12,9 @@ export const prisma = createPrismaClient(testDatabaseUrl);
 
 export const webOrigin = "http://localhost:3000";
 
+/** Segredo com que os testes assinam os eventos do webhook. */
+export const webhookSecret = "segredo-de-teste-do-webhook";
+
 // Endereço sem servidor: só os testes de pagamento informam um gateway que responde.
 const offlineGateway = new HttpPaymentGateway({
   baseUrl: "http://127.0.0.1:1",
@@ -25,6 +28,7 @@ export function createTestApp(options: Partial<AppOptions> = {}) {
     prisma,
     webOrigin,
     gateway: offlineGateway,
+    paymentWebhookSecret: webhookSecret,
     logger: pino({ level: "silent" }),
     ...options,
   });
