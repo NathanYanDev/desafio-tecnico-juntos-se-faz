@@ -39,6 +39,7 @@ Para testar falhas, defina `MOCK_SCENARIO` no `.env` e reinicie o mock:
 
 - Node.js 22.13 ou superior (22, 24 ou 26)
 - pnpm 11
+- Docker com Docker Compose, para o PostgreSQL
 
 ## Instalação
 
@@ -48,6 +49,15 @@ cp .env.example .env
 ```
 
 As variáveis de ambiente estão explicadas no próprio `.env.example`.
+
+### Banco de dados
+
+```bash
+docker compose up -d --wait
+```
+
+Sobe um PostgreSQL 17 em `localhost:5432` e espera até ele aceitar conexões. Os dados ficam em um
+volume e continuam lá depois de `docker compose down`. Para apagá-los, use `docker compose down -v`.
 
 ## Scripts
 
