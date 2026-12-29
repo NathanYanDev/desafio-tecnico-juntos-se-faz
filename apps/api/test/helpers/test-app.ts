@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
+import type { Express } from "express";
 import { pino } from "pino";
+import request from "supertest";
 import { createApp, type AppOptions } from "../../src/app.js";
 import { createPrismaClient } from "../../src/db/create-prisma-client.js";
 import { testDatabaseUrl } from "./database.js";
@@ -16,4 +19,26 @@ export function createTestApp(options: Partial<AppOptions> = {}) {
 /** Esvazia todas as tabelas, para o teste não depender do que outros gravaram. */
 export async function clearDatabase(): Promise<void> {
   await prisma.$executeRaw`TRUNCATE users, sessions, products, orders, payments`;
+}
+
+/** Grava um produto ativo de R$ 39,90. Informe só o que importa para o teste. */
+export function createProduct(
+  data: { name?: string; priceCents?: number; active?: boolean } = {},
+) {
+  return prisma.product.create({
+    data: {
+      slug: randomUUID(),
+      name: "E-book",
+      description: "Descrição",
+      priceCents: 3990,
+      ...data,
+    },
+  });
+}
+
+/** Cadastra um usuário e devolve um cliente HTTP que guarda o cookie de sessão dele. */
+export async function createLoggedInAgent(app: Express, email: string) {
+  const agent = request.agent(app);
+  await agent.post("/auth/register").send({ email, password: "senha-de-teste" }).expect(201);
+  return agent;
 }

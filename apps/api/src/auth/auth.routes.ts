@@ -1,6 +1,7 @@
 import { Router, type Response } from "express";
 import { z } from "zod";
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { emailSchema } from "../http/email-schema.js";
 import { validateBody } from "../http/validate-request.js";
 import {
   checkCredentials,
@@ -15,13 +16,6 @@ import {
   sessionCookieName,
   sessionCookieOptions,
 } from "./session-cookie.js";
-
-const emailSchema = z
-  .string("Informe o e-mail")
-  .trim()
-  .toLowerCase()
-  .max(254, "E-mail muito longo")
-  .pipe(z.email("E-mail inválido"));
 
 const registerSchema = z.object({
   email: emailSchema,

@@ -1,24 +1,12 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { clearDatabase, createTestApp, prisma } from "../helpers/test-app.js";
+import { clearDatabase, createProduct, createTestApp, prisma } from "../helpers/test-app.js";
 
 const app = createTestApp();
 
 beforeEach(clearDatabase);
 afterAll(() => prisma.$disconnect());
-
-function createProduct(data: { name?: string; active?: boolean } = {}) {
-  return prisma.product.create({
-    data: {
-      slug: randomUUID(),
-      name: "E-book",
-      description: "Descrição",
-      priceCents: 3990,
-      ...data,
-    },
-  });
-}
 
 describe("GET /products", () => {
   it("lista os produtos ativos só com os campos públicos", async () => {

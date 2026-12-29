@@ -9,6 +9,7 @@ import type { PrismaClient } from "./generated/prisma/client.js";
 import { AppError } from "./http/app-error.js";
 import { handleError } from "./http/handle-error.js";
 import { requestLogger } from "./http/request-logger.js";
+import { createOrdersRouter } from "./orders/orders.routes.js";
 import { createProductsRouter } from "./products/products.routes.js";
 
 export interface AppOptions {
@@ -55,6 +56,7 @@ export function createApp({
   // O endereço do site indica se há HTTPS, requisito do cookie `Secure`.
   app.use("/auth", createAuthRouter(prisma, webOrigin.startsWith("https:")));
   app.use("/products", createProductsRouter(prisma));
+  app.use("/orders", createOrdersRouter(prisma));
 
   app.use((_req, _res, next) => {
     next(new AppError(404, "route_not_found", "Rota não encontrada."));
