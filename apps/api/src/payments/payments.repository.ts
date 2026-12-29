@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import type { OrderStatus, PaymentStatus, Prisma, PrismaClient } from "../generated/prisma/client.js";
 
 const paymentFields = {
   id: true,
@@ -48,13 +48,39 @@ export function insertPayment(
 }
 
 /** Busca um pagamento que já se sabe que existe. */
-export function getPaymentById(prisma: PrismaClient, id: string) {
-  return prisma.payment.findUniqueOrThrow({ where: { id }, select: paymentFields });
+export function getPaymentById(tx: Prisma.TransactionClient, id: string) {
+  return tx.payment.findUniqueOrThrow({ where: { id }, select: paymentFields });
 }
 
 /** Busca um pagamento do usuário. `null` se ele não existir ou for de um pedido de outra pessoa. */
 export function findUserPayment(prisma: PrismaClient, userId: string, id: string) {
   return prisma.payment.findUnique({ where: { id, order: { userId } }, select: paymentFields });
+}
+
+/** Muda o status de um pagamento, só se ele estiver pendente. Devolve `false` se não estava. */
+export async function updatePendingPayment(
+  tx: Prisma.TransactionClient,
+  id: string,
+  status: PaymentStatus,
+): Promise<boolean> {
+  const { count } = await tx.payment.updateMany({
+    where: { id, status: "pending" },
+    data: { status },
+  });
+  return count === 1;
+}
+
+/** Muda o status de um pedido, só se ele aguardar pagamento. Devolve `false` se não aguardava. */
+export async function updatePendingOrder(
+  tx: Prisma.TransactionClient,
+  id: string,
+  status: OrderStatus,
+): Promise<boolean> {
+  const { count } = await tx.order.updateMany({
+    where: { id, status: "pending_payment" },
+    data: { status },
+  });
+  return count === 1;
 }
 
 // Pagamento que o gateway ainda não confirmou. As duas gravações abaixo só valem nesse estado, porque

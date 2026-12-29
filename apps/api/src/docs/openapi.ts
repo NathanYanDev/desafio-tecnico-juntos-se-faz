@@ -227,6 +227,29 @@ export const openApiDocument: JsonObject = {
         },
       },
     },
+    "/sandbox/payments/{id}/simulate": {
+      post: {
+        tags: ["Pagamentos"],
+        summary: "Simula o desfecho de um pagamento",
+        description:
+          "Só existe com `PAYMENT_SANDBOX_CONTROLS=true`. `approve` leva o pedido a `paid` e `cancel`, a `cancelled`. `decline` e `expire` permitem nova tentativa. Repetir a mesma ação não tem efeito.",
+        security: requiresSession,
+        parameters: [idParam],
+        requestBody: body("SimulationInput"),
+        responses: {
+          200: ok("Pagamento com o status final", "Payment"),
+          400: invalidRequest,
+          401: unauthenticated,
+          404: error("`payment_not_found`: não existe ou é de outra pessoa"),
+          409: error(
+            "`payment_already_final`: terminou em outro status. `payment_not_confirmed`: o gateway ainda não confirmou a criação",
+          ),
+          422: invalidBody,
+          502: error("`gateway_unavailable` ou `simulation_failed`: o pagamento não muda"),
+          504: error("`gateway_timeout`: o pagamento não muda"),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: { session: { type: "apiKey", in: "cookie", name: "session" } },
@@ -289,6 +312,13 @@ export const openApiDocument: JsonObject = {
               pixCode: { type: "string", nullable: true },
             },
           },
+        },
+      },
+      SimulationInput: {
+        type: "object",
+        required: ["action"],
+        properties: {
+          action: { type: "string", enum: ["approve", "decline", "cancel", "expire"] },
         },
       },
       Payment: {

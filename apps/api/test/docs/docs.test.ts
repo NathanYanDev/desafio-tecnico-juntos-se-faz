@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { openApiDocument } from "../../src/docs/openapi.js";
 import { createTestApp, prisma } from "../helpers/test-app.js";
 
-const app = createTestApp();
+const app = createTestApp({ paymentSandboxControls: true });
 afterAll(() => prisma.$disconnect());
 
 /** Rotas do documento, como `["get", "/products/{id}"]`. */
@@ -20,8 +20,8 @@ describe("/docs", () => {
     expect(response.text).toContain("API da loja de produtos digitais");
   });
 
-  it("documenta as 12 rotas da API", () => {
-    expect(operations).toHaveLength(12);
+  it("documenta as 13 rotas da API", () => {
+    expect(operations).toHaveLength(13);
   });
 
   it.each(operations)("%s %s existe na API", async (method, path) => {

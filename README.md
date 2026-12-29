@@ -82,20 +82,21 @@ API, acesse `http://localhost:4000/health`. A documentação interativa fica em
 
 ## Rotas da API
 
-| Rota                        | O que faz                                                                      |
-| --------------------------- | ------------------------------------------------------------------------------ |
-| `GET /health`               | Informa se a API está no ar                                                    |
-| `POST /auth/register`       | Cadastra com `email` e `password` e já abre a sessão                           |
-| `POST /auth/login`          | Abre a sessão                                                                  |
-| `POST /auth/logout`         | Encerra a sessão atual                                                         |
-| `GET /auth/me`              | Mostra o usuário logado                                                        |
-| `GET /products`             | Lista os produtos ativos. Aceita `page` e `pageSize` (padrão 12, máximo 50)    |
-| `GET /products/:id`         | Mostra um produto ativo                                                        |
-| `POST /orders`              | Cria um pedido com `productId`, `customerName` e `customerEmail`. Exige login  |
-| `GET /orders`               | Lista os pedidos do usuário. Aceita `status`, `page` e `pageSize`. Exige login |
-| `GET /orders/:id`           | Mostra um pedido do usuário e o último pagamento. Exige login                  |
-| `POST /orders/:id/payments` | Cria o pagamento Pix do pedido. Exige login e `Idempotency-Key`                |
-| `GET /payments/:id`         | Mostra um pagamento do usuário, lido do banco. Exige login                     |
+| Rota                                  | O que faz                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------ |
+| `GET /health`                         | Informa se a API está no ar                                                    |
+| `POST /auth/register`                 | Cadastra com `email` e `password` e já abre a sessão                           |
+| `POST /auth/login`                    | Abre a sessão                                                                  |
+| `POST /auth/logout`                   | Encerra a sessão atual                                                         |
+| `GET /auth/me`                        | Mostra o usuário logado                                                        |
+| `GET /products`                       | Lista os produtos ativos. Aceita `page` e `pageSize` (padrão 12, máximo 50)    |
+| `GET /products/:id`                   | Mostra um produto ativo                                                        |
+| `POST /orders`                        | Cria um pedido com `productId`, `customerName` e `customerEmail`. Exige login  |
+| `GET /orders`                         | Lista os pedidos do usuário. Aceita `status`, `page` e `pageSize`. Exige login |
+| `GET /orders/:id`                     | Mostra um pedido do usuário e o último pagamento. Exige login                  |
+| `POST /orders/:id/payments`           | Cria o pagamento Pix do pedido. Exige login e `Idempotency-Key`                |
+| `GET /payments/:id`                   | Mostra um pagamento do usuário, lido do banco. Exige login                     |
+| `POST /sandbox/payments/:id/simulate` | Simula o desfecho do pagamento com `action`. Exige login                       |
 
 Preços são sempre em centavos. A sessão fica em um cookie `httpOnly` e dura 7 dias.
 
@@ -118,6 +119,21 @@ UUID, identifica a tentativa.
 Em `gateway_timeout` e `gateway_unavailable`, a cobrança pode ter sido criada. Por isso o pagamento
 continua pendente, e repetir a mesma chave tenta de novo. Em `payment_failed`, o pagamento é encerrado
 e o pedido aceita uma chave nova.
+
+### Simulação do pagamento
+
+`POST /sandbox/payments/:id/simulate` só existe com `PAYMENT_SANDBOX_CONTROLS=true`. A API pede a ação
+ao gateway e grava o status que ele devolver:
+
+| `action`  | Pagamento   | Pedido                                    |
+| --------- | ----------- | ----------------------------------------- |
+| `approve` | `approved`  | `paid`                                    |
+| `decline` | `declined`  | `pending_payment`, permite nova tentativa |
+| `cancel`  | `cancelled` | `cancelled`                               |
+| `expire`  | `expired`   | `pending_payment`, permite nova tentativa |
+
+Repetir a mesma ação não tem efeito. Outra ação em um pagamento já encerrado responde 409
+`payment_already_final`. Se o gateway falhar, o pagamento não muda.
 
 ## Erros da API
 

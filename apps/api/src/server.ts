@@ -9,7 +9,15 @@ const logger = pino({ level: config.logLevel });
 const prisma = createPrismaClient(config.databaseUrl);
 const gateway = new HttpPaymentGateway(config.gateway);
 
-createApp({ prisma, logger, gateway, webOrigin: config.webOrigin }).listen(config.port, (error) => {
+const app = createApp({
+  prisma,
+  logger,
+  gateway,
+  webOrigin: config.webOrigin,
+  paymentSandboxControls: config.paymentSandboxControls,
+});
+
+app.listen(config.port, (error) => {
   if (error) throw error;
   logger.info(`API em http://localhost:${config.port}`);
 });

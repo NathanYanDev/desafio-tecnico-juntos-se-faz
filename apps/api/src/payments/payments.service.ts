@@ -1,5 +1,6 @@
+import { expectedStatusByAction } from "../gateway/action-status.js";
 import { PaymentGatewayError } from "../gateway/errors.js";
-import type { PaymentGateway } from "../gateway/payment-gateway.js";
+import type { PaymentGateway, SimulationAction } from "../gateway/payment-gateway.js";
 import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
 import { AppError } from "../http/app-error.js";
 import {
@@ -14,6 +15,7 @@ import {
   saveGatewayPayment,
   type PaymentRecord,
 } from "./payments.repository.js";
+import { needsTransition, transitionPayment } from "./transition-payment.js";
 
 /**
  * Cria o pagamento Pix de um pedido, ou devolve o que já foi criado com a mesma chave.
@@ -54,6 +56,57 @@ export async function getPayment(prisma: PrismaClient, userId: string, id: strin
   const payment = await findUserPayment(prisma, userId, id);
   if (!payment) throw new AppError(404, "payment_not_found", "Pagamento não encontrado.");
   return toPublicPayment(payment);
+}
+
+/**
+ * Simula o desfecho de um pagamento no gateway e aplica o status que ele devolver.
+ *
+ * Se a chamada falhar, o pagamento não muda: a falha é da simulação, não do pagamento.
+ *
+ * @throws {AppError} 404 `payment_not_found`.
+ * @throws {AppError} 409 `payment_already_final` ou `payment_not_confirmed`.
+ * @throws {AppError} 502 `gateway_unavailable` ou `simulation_failed`; 504 `gateway_timeout`.
+ */
+export async function simulatePayment(
+  prisma: PrismaClient,
+  gateway: PaymentGateway,
+  userId: string,
+  id: string,
+  action: SimulationAction,
+) {
+  const payment = await findUserPayment(prisma, userId, id);
+  if (!payment) throw new AppError(404, "payment_not_found", "Pagamento não encontrado.");
+
+  // O gateway aceitaria a ação em qualquer estado, então a conferência vem antes de chamá-lo.
+  if (!needsTransition(payment.status, expectedStatusByAction[action])) {
+    return toPublicPayment(payment);
+  }
+  if (payment.gatewayPaymentId === null) {
+    throw new AppError(
+      409,
+      "payment_not_confirmed",
+      "O gateway ainda não confirmou este pagamento. Repita a criação com a mesma chave.",
+    );
+  }
+
+  const status = await callSimulation(gateway, payment.gatewayPaymentId, action);
+  return toPublicPayment(await transitionPayment(prisma, payment, status));
+}
+
+async function callSimulation(
+  gateway: PaymentGateway,
+  gatewayPaymentId: string,
+  action: SimulationAction,
+) {
+  try {
+    return await gateway.simulate(gatewayPaymentId, action);
+  } catch (error) {
+    if (!(error instanceof PaymentGatewayError)) throw error;
+    throw (
+      unknownResultError(error) ??
+      new AppError(502, "simulation_failed", "O gateway não aceitou a simulação.")
+    );
+  }
 }
 
 /** Encontra o pagamento da chave ou grava um novo, com o pedido travado. */
@@ -124,18 +177,25 @@ async function sendToGateway(
     if (!(error instanceof PaymentGatewayError)) throw error;
 
     // Resultado desconhecido: a cobrança pode existir, então o pagamento continua pendente.
-    if (error.reason === "timeout") {
-      throw new AppError(504, "gateway_timeout", "O pagamento demorou a responder. Tente de novo.");
-    }
-    if (error.reason === "unavailable") {
-      throw new AppError(502, "gateway_unavailable", "Pagamento indisponível. Tente de novo.");
-    }
+    const unknownResult = unknownResultError(error);
+    if (unknownResult) throw unknownResult;
 
     const reason = error.httpStatus ? `${error.reason}:${error.httpStatus}` : error.reason;
     if (await failUnconfirmedPayment(prisma, payment.id, reason)) {
       throw new AppError(502, "payment_failed", "Não foi possível gerar o Pix.");
     }
   }
+}
+
+/** Erro para quando não dá para saber se o gateway atendeu ao pedido. `null` nos demais casos. */
+function unknownResultError({ reason }: PaymentGatewayError): AppError | null {
+  if (reason === "timeout") {
+    return new AppError(504, "gateway_timeout", "O pagamento demorou a responder. Tente de novo.");
+  }
+  if (reason === "unavailable") {
+    return new AppError(502, "gateway_unavailable", "Pagamento indisponível. Tente de novo.");
+  }
+  return null;
 }
 
 function keyReusedError(): AppError {

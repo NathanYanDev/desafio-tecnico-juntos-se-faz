@@ -16,7 +16,7 @@ export async function createOrder(agent: Agent): Promise<string> {
 
 /** Cria a API com o gateway informado, uma usuária logada e um pedido dela. */
 export async function setup(gateway: PaymentGateway) {
-  const app = createTestApp({ gateway, requestsPerMinute: 1000 });
+  const app = createTestApp({ gateway, paymentSandboxControls: true, requestsPerMinute: 1000 });
   const ana = await createLoggedInAgent(app, "ana@example.com");
   return { app, ana, orderId: await createOrder(ana) };
 }

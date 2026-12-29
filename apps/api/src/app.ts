@@ -14,6 +14,7 @@ import { handleError } from "./http/handle-error.js";
 import { requestLogger } from "./http/request-logger.js";
 import { createOrdersRouter } from "./orders/orders.routes.js";
 import { createPaymentsRouter } from "./payments/payments.routes.js";
+import { createSandboxRouter } from "./payments/sandbox.routes.js";
 import { createProductsRouter } from "./products/products.routes.js";
 
 export interface AppOptions {
@@ -21,6 +22,8 @@ export interface AppOptions {
   logger: Logger;
   gateway: PaymentGateway;
   webOrigin: string;
+  /** Registra a rota que simula o desfecho de um pagamento. Desligada por padrão. */
+  paymentSandboxControls?: boolean;
   /** Limite por IP. */
   requestsPerMinute?: number;
 }
@@ -31,6 +34,7 @@ export function createApp({
   logger,
   gateway,
   webOrigin,
+  paymentSandboxControls = false,
   requestsPerMinute = 120,
 }: AppOptions): Express {
   const app = express();
@@ -65,6 +69,7 @@ export function createApp({
   app.use("/orders", createOrdersRouter(prisma));
   // Sem prefixo: as rotas ficam em /orders e em /payments.
   app.use(createPaymentsRouter(prisma, gateway));
+  if (paymentSandboxControls) app.use("/sandbox", createSandboxRouter(prisma, gateway));
 
   app.use(
     "/docs",
