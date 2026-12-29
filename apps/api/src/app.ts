@@ -46,8 +46,8 @@ export function createApp({
 }: AppOptions): Express {
   const app = express();
 
-  // O site repassa as chamadas do navegador. Sem isto, todos os visitantes teriam o IP dele e
-  // dividiriam o mesmo limite de requisições.
+  // Com um proxy confiável na frente, como o da hospedagem, cada visitante tem o próprio limite de
+  // requisições. Sem um, todos os que chegam pelo site dividem o limite do IP dele.
   app.set("trust proxy", trustProxyHops);
 
   // Primeiro, para registrar também as requisições recusadas pelos próximos middlewares.
