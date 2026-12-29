@@ -1,0 +1,50 @@
+import cors from "cors";
+import express, { type Express } from "express";
+import { rateLimit } from "express-rate-limit";
+import helmet from "helmet";
+import type { Logger } from "pino";
+import { AppError } from "./http/app-error.js";
+import { handleError } from "./http/handle-error.js";
+import { requestLogger } from "./http/request-logger.js";
+
+export interface AppOptions {
+  logger: Logger;
+  webOrigin: string;
+  /** Limite por IP. */
+  requestsPerMinute?: number;
+}
+
+/** Cria a API sem abrir porta, para os testes e o deploy decidirem como servi-la. */
+export function createApp({ logger, webOrigin, requestsPerMinute = 120 }: AppOptions): Express {
+  const app = express();
+
+  // Primeiro, para registrar também as requisições recusadas pelos próximos middlewares.
+  app.use(requestLogger(logger));
+  app.use(helmet());
+  app.use(cors({ origin: webOrigin, credentials: true }));
+
+  // Antes do limite, para o monitoramento não ser bloqueado nem gastar a cota de ninguém.
+  app.get("/health", (_req, res) => {
+    res.json({ status: "ok" });
+  });
+
+  app.use(
+    rateLimit({
+      windowMs: 60_000,
+      limit: requestsPerMinute,
+      standardHeaders: "draft-8",
+      legacyHeaders: false,
+      handler: (_req, _res, next) => {
+        next(new AppError(429, "too_many_requests", "Muitas requisições. Aguarde um minuto."));
+      },
+    }),
+  );
+  app.use(express.json({ limit: "10kb" }));
+
+  app.use((_req, _res, next) => {
+    next(new AppError(404, "route_not_found", "Rota não encontrada."));
+  });
+  app.use(handleError);
+
+  return app;
+}

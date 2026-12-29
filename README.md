@@ -70,6 +70,25 @@ Os testes da API também precisam do PostgreSQL no ar. Eles usam um banco própr
 e recriado automaticamente. Para usar outro servidor, defina `TEST_DATABASE_URL` no ambiente; o nome
 do banco precisa terminar em `_test`.
 
+### Execução
+
+```bash
+pnpm dev
+```
+
+Sobe a API em `http://localhost:4000` e o mock do gateway em `http://localhost:4010`. Para conferir a
+API, acesse `http://localhost:4000/health`.
+
+## Erros da API
+
+Todos seguem o mesmo formato. `details` só aparece em erros de validação:
+
+```json
+{ "error": { "code": "route_not_found", "message": "Rota não encontrada." } }
+```
+
+Cada resposta traz um `X-Request-Id`, que também aparece no log da requisição.
+
 ## Scripts
 
 | Comando          | O que faz                                   |
