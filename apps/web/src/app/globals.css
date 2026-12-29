@@ -42,3 +42,10 @@
     }
   }
 }
+
+@layer components {
+  /* Usada em <a> e <button>. */
+  .button {
+    @apply inline-flex min-h-12 cursor-pointer items-center justify-center bg-pen px-6 py-3 font-bold text-white hover:bg-pen-dark disabled:cursor-not-allowed disabled:opacity-60;
+  }
+}
