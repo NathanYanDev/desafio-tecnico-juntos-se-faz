@@ -4,7 +4,9 @@ import express, { type Express } from "express";
 import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import type { Logger } from "pino";
+import swaggerUi from "swagger-ui-express";
 import { createAuthRouter } from "./auth/auth.routes.js";
+import { openApiDocument } from "./docs/openapi.js";
 import type { PrismaClient } from "./generated/prisma/client.js";
 import { AppError } from "./http/app-error.js";
 import { handleError } from "./http/handle-error.js";
@@ -57,6 +59,12 @@ export function createApp({
   app.use("/auth", createAuthRouter(prisma, webOrigin.startsWith("https:")));
   app.use("/products", createProductsRouter(prisma));
   app.use("/orders", createOrdersRouter(prisma));
+
+  app.use(
+    "/docs",
+    swaggerUi.serve,
+    swaggerUi.setup(openApiDocument, { customSiteTitle: openApiDocument.info.title }),
+  );
 
   app.use((_req, _res, next) => {
     next(new AppError(404, "route_not_found", "Rota não encontrada."));

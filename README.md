@@ -77,7 +77,8 @@ pnpm dev
 ```
 
 Sobe a API em `http://localhost:4000` e o mock do gateway em `http://localhost:4010`. Para conferir a
-API, acesse `http://localhost:4000/health`.
+API, acesse `http://localhost:4000/health`. A documentação interativa fica em
+`http://localhost:4000/docs`.
 
 ## Rotas da API
 

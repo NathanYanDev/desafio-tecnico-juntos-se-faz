@@ -1,6 +1,8 @@
 packages:
   - apps/*
 allowBuilds:
+  # Só envia dados de uso ao autor. Vem com o Swagger UI, que funciona sem isso.
+  "@scarf/scarf": false
   "@prisma/engines": true
   esbuild: true
   prisma: true
