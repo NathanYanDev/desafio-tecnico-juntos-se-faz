@@ -20,6 +20,22 @@ Nenhum pagamento é real. O projeto utiliza um mock baseado na [documentação p
 
 Limitação: a integração não foi testada contra o sandbox oficial.
 
+### Mock do gateway
+
+Fica em `http://localhost:4010/gateway/api/v1` e, como o original, não guarda estado. Implementa só o
+que a loja usa: criar e consultar pagamento, as ações `approve`, `decline`, `cancel` e `expire`, e
+`/health`. As demais rotas do gateway original respondem 404.
+
+Para testar falhas, defina `MOCK_SCENARIO` no `.env` e reinicie o mock:
+
+| Valor         | Resposta em `/payments`       |
+| ------------- | ----------------------------- |
+| `normal`      | Segue a documentação          |
+| `timeout`     | Não responde                  |
+| `error`       | 500 `request_error`           |
+| `unavailable` | 503 `sandbox_unavailable`     |
+| `rate_limit`  | 429, sem corpo JSON           |
+
 ## Requisitos
 
 - Node.js 22.13 ou superior (22, 24 ou 26)
