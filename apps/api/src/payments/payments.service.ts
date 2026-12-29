@@ -1,0 +1,139 @@
+import { PaymentGatewayError } from "../gateway/errors.js";
+import type { PaymentGateway } from "../gateway/payment-gateway.js";
+import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
+import { AppError } from "../http/app-error.js";
+import {
+  failUnconfirmedPayment,
+  findOrderToPay,
+  findPaymentByKey,
+  findPendingPayment,
+  getPaymentById,
+  insertPayment,
+  lockOrder,
+  saveGatewayPayment,
+  type PaymentRecord,
+} from "./payments.repository.js";
+
+/**
+ * Cria o pagamento Pix de um pedido, ou devolve o que já foi criado com a mesma chave.
+ *
+ * O pagamento é gravado antes da chamada ao gateway. Se o resultado dela for desconhecido, ele fica
+ * `pending`, e repetir a chave chama o gateway de novo.
+ *
+ * @returns O pagamento e `created`, que é `false` quando a chave é repetida.
+ * @throws {AppError} 404 `order_not_found`.
+ * @throws {AppError} 409 `idempotency_key_reused`, `order_not_payable` ou `payment_pending`.
+ * @throws {AppError} 502 `gateway_unavailable` ou `payment_failed`; 504 `gateway_timeout`.
+ */
+export async function createPayment(
+  prisma: PrismaClient,
+  gateway: PaymentGateway,
+  userId: string,
+  orderId: string,
+  idempotencyKey: string,
+) {
+  const { payment, created } = await reservePayment(prisma, userId, orderId, idempotencyKey);
+
+  // Fora da transação: uma espera pelo gateway não pode manter o pedido travado.
+  if (payment.status === "pending" && payment.gatewayPaymentId === null) {
+    await sendToGateway(prisma, gateway, payment);
+  }
+
+  // Relido do banco porque outra requisição com a mesma chave pode ter gravado primeiro.
+  return { payment: toPublicPayment(await getPaymentById(prisma, payment.id)), created };
+}
+
+/** Encontra o pagamento da chave ou grava um novo, com o pedido travado. */
+async function reservePayment(
+  prisma: PrismaClient,
+  userId: string,
+  orderId: string,
+  idempotencyKey: string,
+): Promise<{ payment: PaymentRecord; created: boolean }> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      // Sem a trava, o pedido poderia ser pago entre a leitura do status e a gravação abaixo.
+      await lockOrder(tx, orderId);
+      const order = await findOrderToPay(tx, userId, orderId);
+      if (!order) throw new AppError(404, "order_not_found", "Pedido não encontrado.");
+
+      // Antes do status do pedido: repetir a chave de um pedido já pago devolve o pagamento dele.
+      const existing = await findPaymentByKey(tx, idempotencyKey);
+      if (existing) {
+        if (existing.orderId !== orderId) throw keyReusedError();
+        return { payment: existing, created: false };
+      }
+
+      if (order.status !== "pending_payment") {
+        throw new AppError(409, "order_not_payable", "Este pedido já foi pago ou cancelado.");
+      }
+
+      const pending = await findPendingPayment(tx, orderId);
+      if (pending) {
+        throw new AppError(
+          409,
+          "payment_pending",
+          "Este pedido já tem um pagamento pendente.",
+          undefined,
+          pending.id,
+        );
+      }
+
+      const payment = await insertPayment(tx, {
+        orderId,
+        idempotencyKey,
+        amountCents: order.amountCents,
+      });
+      return { payment, created: true };
+    });
+  } catch (error) {
+    // A trava é por pedido. Sobra um caso para o índice único: a mesma chave, ao mesmo tempo, em
+    // dois pedidos.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw keyReusedError();
+    }
+    throw error;
+  }
+}
+
+async function sendToGateway(
+  prisma: PrismaClient,
+  gateway: PaymentGateway,
+  payment: PaymentRecord,
+): Promise<void> {
+  try {
+    const confirmed = await gateway.createPixPayment({
+      amountInCents: payment.amountCents,
+      reference: payment.id,
+    });
+    await saveGatewayPayment(prisma, payment.id, confirmed);
+  } catch (error) {
+    if (!(error instanceof PaymentGatewayError)) throw error;
+
+    // Resultado desconhecido: a cobrança pode existir, então o pagamento continua pendente.
+    if (error.reason === "timeout") {
+      throw new AppError(504, "gateway_timeout", "O pagamento demorou a responder. Tente de novo.");
+    }
+    if (error.reason === "unavailable") {
+      throw new AppError(502, "gateway_unavailable", "Pagamento indisponível. Tente de novo.");
+    }
+
+    const reason = error.httpStatus ? `${error.reason}:${error.httpStatus}` : error.reason;
+    if (await failUnconfirmedPayment(prisma, payment.id, reason)) {
+      throw new AppError(502, "payment_failed", "Não foi possível gerar o Pix.");
+    }
+  }
+}
+
+function keyReusedError(): AppError {
+  return new AppError(
+    409,
+    "idempotency_key_reused",
+    "Esta Idempotency-Key já foi usada em outro pedido.",
+  );
+}
+
+/** Pagamento como a API o mostra, sem o ID do gateway. */
+function toPublicPayment({ gatewayPaymentId: _hidden, ...payment }: PaymentRecord) {
+  return payment;
+}

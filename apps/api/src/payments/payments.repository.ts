@@ -1,0 +1,79 @@
+import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
+
+const paymentFields = {
+  id: true,
+  orderId: true,
+  status: true,
+  amountCents: true,
+  pixCode: true,
+  gatewayPaymentId: true,
+  createdAt: true,
+};
+
+/** Pagamento com os campos que o serviço usa. O ID do gateway não deve chegar ao cliente. */
+export type PaymentRecord = Prisma.PaymentGetPayload<{ select: typeof paymentFields }>;
+
+/**
+ * Trava o pedido até o fim da transação. Quem mais quiser travá-lo espera, e ao continuar já enxerga
+ * o que esta transação gravou.
+ */
+export async function lockOrder(tx: Prisma.TransactionClient, orderId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+}
+
+/** Busca o que o pagamento precisa saber do pedido. `null` se ele não existir ou for de outra pessoa. */
+export function findOrderToPay(tx: Prisma.TransactionClient, userId: string, orderId: string) {
+  return tx.order.findUnique({
+    where: { id: orderId, userId },
+    select: { status: true, amountCents: true },
+  });
+}
+
+/** Busca um pagamento pela chave de idempotência, em qualquer pedido. */
+export function findPaymentByKey(tx: Prisma.TransactionClient, idempotencyKey: string) {
+  return tx.payment.findUnique({ where: { idempotencyKey }, select: paymentFields });
+}
+
+/** Busca o pagamento pendente de um pedido. O banco garante que há no máximo um. */
+export function findPendingPayment(tx: Prisma.TransactionClient, orderId: string) {
+  return tx.payment.findFirst({ where: { orderId, status: "pending" }, select: { id: true } });
+}
+
+/** Grava um pagamento pendente. Falha com o erro `P2002` do Prisma se a chave já existir. */
+export function insertPayment(
+  tx: Prisma.TransactionClient,
+  data: { orderId: string; idempotencyKey: string; amountCents: number },
+) {
+  return tx.payment.create({ data, select: paymentFields });
+}
+
+/** Busca um pagamento que já se sabe que existe. */
+export function getPaymentById(prisma: PrismaClient, id: string) {
+  return prisma.payment.findUniqueOrThrow({ where: { id }, select: paymentFields });
+}
+
+// Pagamento que o gateway ainda não confirmou. As duas gravações abaixo só valem nesse estado, porque
+// outra requisição com a mesma chave pode ter terminado antes.
+const unconfirmed = { status: "pending", gatewayPaymentId: null } as const;
+
+/** Guarda os dados do gateway, se nenhuma outra requisição tiver feito isso antes. */
+export async function saveGatewayPayment(
+  prisma: PrismaClient,
+  id: string,
+  data: { gatewayPaymentId: string; pixCode: string },
+): Promise<void> {
+  await prisma.payment.updateMany({ where: { id, ...unconfirmed }, data });
+}
+
+/** Marca como `failed` um pagamento ainda não confirmado. Devolve `false` se ele já tinha mudado. */
+export async function failUnconfirmedPayment(
+  prisma: PrismaClient,
+  id: string,
+  failureReason: string,
+): Promise<boolean> {
+  const { count } = await prisma.payment.updateMany({
+    where: { id, ...unconfirmed },
+    data: { status: "failed", failureReason },
+  });
+  return count === 1;
+}

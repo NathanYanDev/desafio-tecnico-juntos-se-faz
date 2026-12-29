@@ -27,13 +27,13 @@ que a loja usa: criar e consultar pagamento, as ações `approve`, `decline`, `c
 
 Para testar falhas, defina `MOCK_SCENARIO` no `.env` e reinicie o mock:
 
-| Valor         | Resposta em `/payments`       |
-| ------------- | ----------------------------- |
-| `normal`      | Segue a documentação          |
-| `timeout`     | Não responde                  |
-| `error`       | 500 `request_error`           |
-| `unavailable` | 503 `sandbox_unavailable`     |
-| `rate_limit`  | 429, sem corpo JSON           |
+| Valor         | Resposta em `/payments`   |
+| ------------- | ------------------------- |
+| `normal`      | Segue a documentação      |
+| `timeout`     | Não responde              |
+| `error`       | 500 `request_error`       |
+| `unavailable` | 503 `sandbox_unavailable` |
+| `rate_limit`  | 429, sem corpo JSON       |
 
 ## Requisitos
 
@@ -82,24 +82,46 @@ API, acesse `http://localhost:4000/health`. A documentação interativa fica em
 
 ## Rotas da API
 
-| Rota                  | O que faz                                                                      |
-| --------------------- | ------------------------------------------------------------------------------ |
-| `GET /health`         | Informa se a API está no ar                                                    |
-| `POST /auth/register` | Cadastra com `email` e `password` e já abre a sessão                           |
-| `POST /auth/login`    | Abre a sessão                                                                  |
-| `POST /auth/logout`   | Encerra a sessão atual                                                         |
-| `GET /auth/me`        | Mostra o usuário logado                                                        |
-| `GET /products`       | Lista os produtos ativos. Aceita `page` e `pageSize` (padrão 12, máximo 50)    |
-| `GET /products/:id`   | Mostra um produto ativo                                                        |
-| `POST /orders`        | Cria um pedido com `productId`, `customerName` e `customerEmail`. Exige login  |
-| `GET /orders`         | Lista os pedidos do usuário. Aceita `status`, `page` e `pageSize`. Exige login |
-| `GET /orders/:id`     | Mostra um pedido do usuário e o último pagamento. Exige login                  |
+| Rota                        | O que faz                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------ |
+| `GET /health`               | Informa se a API está no ar                                                    |
+| `POST /auth/register`       | Cadastra com `email` e `password` e já abre a sessão                           |
+| `POST /auth/login`          | Abre a sessão                                                                  |
+| `POST /auth/logout`         | Encerra a sessão atual                                                         |
+| `GET /auth/me`              | Mostra o usuário logado                                                        |
+| `GET /products`             | Lista os produtos ativos. Aceita `page` e `pageSize` (padrão 12, máximo 50)    |
+| `GET /products/:id`         | Mostra um produto ativo                                                        |
+| `POST /orders`              | Cria um pedido com `productId`, `customerName` e `customerEmail`. Exige login  |
+| `GET /orders`               | Lista os pedidos do usuário. Aceita `status`, `page` e `pageSize`. Exige login |
+| `GET /orders/:id`           | Mostra um pedido do usuário e o último pagamento. Exige login                  |
+| `POST /orders/:id/payments` | Cria o pagamento Pix do pedido. Exige login e `Idempotency-Key`                |
 
 Preços são sempre em centavos. A sessão fica em um cookie `httpOnly` e dura 7 dias.
 
+### Criação do pagamento
+
+`POST /orders/:id/payments` não recebe corpo: o valor vem do pedido. O header `Idempotency-Key`, um
+UUID, identifica a tentativa.
+
+| Situação                                     | Resposta                                      |
+| -------------------------------------------- | --------------------------------------------- |
+| Chave nova                                   | 201 com o código Pix                          |
+| Chave repetida no mesmo pedido               | 200 com o mesmo pagamento                     |
+| Chave usada em outro pedido                  | 409 `idempotency_key_reused`                  |
+| Outro pagamento pendente no pedido           | 409 `payment_pending`, com o `paymentId` dele |
+| Pedido pago ou cancelado                     | 409 `order_not_payable`                       |
+| Gateway sem resposta                         | 504 `gateway_timeout`                         |
+| Erro de rede, 429 ou 5xx do gateway          | 502 `gateway_unavailable`                     |
+| Gateway recusou ou respondeu dados inválidos | 502 `payment_failed`                          |
+
+Em `gateway_timeout` e `gateway_unavailable`, a cobrança pode ter sido criada. Por isso o pagamento
+continua pendente, e repetir a mesma chave tenta de novo. Em `payment_failed`, o pagamento é encerrado
+e o pedido aceita uma chave nova.
+
 ## Erros da API
 
-Todos seguem o mesmo formato. `details` só aparece em erros de validação:
+Todos seguem o mesmo formato. `details` só aparece em erros de validação, e
+`paymentId`, em `payment_pending`:
 
 ```json
 { "error": { "code": "route_not_found", "message": "Rota não encontrada." } }
@@ -117,8 +139,8 @@ Cada resposta traz um `X-Request-Id`, que também aparece no log da requisição
 
 Banco de dados, com `pnpm --filter @loja/api <comando>`:
 
-| Comando      | O que faz                                                    |
-| ------------ | ------------------------------------------------------------ |
-| `db:deploy`  | Aplica as migrations existentes                              |
-| `db:seed`    | Cadastra ou atualiza os produtos de demonstração             |
-| `db:migrate` | Cria e aplica uma migration depois de alterar o schema       |
+| Comando      | O que faz                                              |
+| ------------ | ------------------------------------------------------ |
+| `db:deploy`  | Aplica as migrations existentes                        |
+| `db:seed`    | Cadastra ou atualiza os produtos de demonstração       |
+| `db:migrate` | Cria e aplica uma migration depois de alterar o schema |

@@ -4,6 +4,7 @@ import { pino } from "pino";
 import request from "supertest";
 import { createApp, type AppOptions } from "../../src/app.js";
 import { createPrismaClient } from "../../src/db/create-prisma-client.js";
+import { HttpPaymentGateway } from "../../src/gateway/http-payment-gateway.js";
 import { testDatabaseUrl } from "./database.js";
 
 /** Cliente do banco de testes. Só abre conexão quando um teste faz a primeira consulta. */
@@ -11,9 +12,22 @@ export const prisma = createPrismaClient(testDatabaseUrl);
 
 export const webOrigin = "http://localhost:3000";
 
+// Endereço sem servidor: só os testes de pagamento informam um gateway que responde.
+const offlineGateway = new HttpPaymentGateway({
+  baseUrl: "http://127.0.0.1:1",
+  token: "token",
+  timeoutMs: 1000,
+});
+
 /** Cria a API ligada ao banco de testes e sem logs. */
 export function createTestApp(options: Partial<AppOptions> = {}) {
-  return createApp({ prisma, webOrigin, logger: pino({ level: "silent" }), ...options });
+  return createApp({
+    prisma,
+    webOrigin,
+    gateway: offlineGateway,
+    logger: pino({ level: "silent" }),
+    ...options,
+  });
 }
 
 /** Esvazia todas as tabelas, para o teste não depender do que outros gravaram. */

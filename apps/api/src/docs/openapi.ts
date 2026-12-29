@@ -11,6 +11,10 @@ const body = (schema: string) => ({ required: true, content: json(ref(schema)) }
 const uuid = { type: "string", format: "uuid" };
 const cents = { type: "integer", minimum: 1, description: "Valor em centavos", example: 3990 };
 const email = { type: "string", format: "email", maxLength: 254, example: "ana@example.com" };
+const paymentStatus = {
+  type: "string",
+  enum: ["pending", "approved", "declined", "failed", "cancelled", "expired"],
+};
 const orderStatus = { type: "string", enum: ["pending_payment", "paid", "cancelled"] };
 
 const idParam = { name: "id", in: "path", required: true, schema: uuid };
@@ -67,7 +71,7 @@ export const openApiDocument: JsonObject = {
     description:
       "Todas as rotas podem responder 429 `too_many_requests` e 500 `internal_error`, no mesmo formato dos demais erros. Só `/health` não tem limite de requisições.",
   },
-  tags: [{ name: "Autenticação" }, { name: "Produtos" }, { name: "Pedidos" }, { name: "Serviço" }],
+  tags: [{ name: "Autenticação" }, { name: "Produtos" }, { name: "Pedidos" }, { name: "Pagamentos" }, { name: "Serviço" }],
   paths: {
     "/health": {
       get: {
@@ -175,6 +179,39 @@ export const openApiDocument: JsonObject = {
         },
       },
     },
+    "/orders/{id}/payments": {
+      post: {
+        tags: ["Pagamentos"],
+        summary: "Cria o pagamento Pix de um pedido",
+        description:
+          "Não recebe corpo: o valor vem do pedido. Após 502 `gateway_unavailable` ou 504, repita a mesma chave para tentar de novo. Após `payment_failed`, use uma chave nova.",
+        security: requiresSession,
+        parameters: [
+          idParam,
+          {
+            name: "Idempotency-Key",
+            in: "header",
+            required: true,
+            description: "Identifica a tentativa. Repetir a chave devolve o mesmo pagamento",
+            schema: uuid,
+          },
+        ],
+        responses: {
+          200: ok("Chave repetida: o pagamento que já existia", "Payment"),
+          201: ok("Pagamento criado", "Payment"),
+          400: error("`invalid_request`: ID ou `Idempotency-Key` ausente ou inválido"),
+          401: unauthenticated,
+          404: error("`order_not_found`: não existe ou é de outra pessoa"),
+          409: error(
+            "`payment_pending`: já há um pagamento pendente, informado em `paymentId`. `order_not_payable`: pedido pago ou cancelado. `idempotency_key_reused`: chave usada em outro pedido",
+          ),
+          502: error(
+            "`gateway_unavailable`: resultado desconhecido, o pagamento continua pendente. `payment_failed`: o gateway recusou",
+          ),
+          504: error("`gateway_timeout`: resultado desconhecido, o pagamento continua pendente"),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: { session: { type: "apiKey", in: "cookie", name: "session" } },
@@ -233,13 +270,26 @@ export const openApiDocument: JsonObject = {
             required: ["id", "status", "pixCode"],
             properties: {
               id: uuid,
-              status: {
-                type: "string",
-                enum: ["pending", "approved", "declined", "failed", "cancelled", "expired"],
-              },
+              status: paymentStatus,
               pixCode: { type: "string", nullable: true },
             },
           },
+        },
+      },
+      Payment: {
+        type: "object",
+        required: ["id", "orderId", "status", "amountCents", "pixCode", "createdAt"],
+        properties: {
+          id: uuid,
+          orderId: uuid,
+          status: paymentStatus,
+          amountCents: { ...cents, description: "Valor do pedido, em centavos" },
+          pixCode: {
+            type: "string",
+            nullable: true,
+            description: "Código simulado, que não pode ser pago. `null` até o gateway confirmar",
+          },
+          createdAt: { type: "string", format: "date-time" },
         },
       },
       Error: {
@@ -252,6 +302,7 @@ export const openApiDocument: JsonObject = {
             properties: {
               code: { type: "string", example: "validation_error" },
               message: { type: "string", example: "Confira os dados." },
+              paymentId: { ...uuid, description: "Só em `payment_pending`" },
               details: {
                 type: "array",
                 description: "Só em erros de validação",

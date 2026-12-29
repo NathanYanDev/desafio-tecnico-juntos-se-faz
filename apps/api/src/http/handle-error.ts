@@ -1,7 +1,7 @@
 import type { ErrorRequestHandler } from "express";
 import { AppError } from "./app-error.js";
 
-/** Converte qualquer erro na resposta padrão `{ error: { code, message, details? } }`. */
+/** Converte qualquer erro na resposta padrão `{ error: { code, message, details?, paymentId? } }`. */
 export const handleError: ErrorRequestHandler = (error, _req, res, next) => {
   // Com a resposta já iniciada não dá para trocar o status: o Express encerra a conexão.
   if (res.headersSent) {
@@ -9,10 +9,10 @@ export const handleError: ErrorRequestHandler = (error, _req, res, next) => {
     return;
   }
 
-  const { status, code, message, details } = toAppError(error);
+  const { status, code, message, details, paymentId } = toAppError(error);
   // O log da requisição lê `res.err`. Erros 4xx são esperados e não precisam de stack.
   if (status >= 500) res.err = error;
-  res.status(status).json({ error: { code, message, details } });
+  res.status(status).json({ error: { code, message, details, paymentId } });
 };
 
 function toAppError(error: unknown): AppError {

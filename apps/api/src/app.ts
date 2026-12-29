@@ -7,16 +7,19 @@ import type { Logger } from "pino";
 import swaggerUi from "swagger-ui-express";
 import { createAuthRouter } from "./auth/auth.routes.js";
 import { openApiDocument } from "./docs/openapi.js";
+import type { PaymentGateway } from "./gateway/payment-gateway.js";
 import type { PrismaClient } from "./generated/prisma/client.js";
 import { AppError } from "./http/app-error.js";
 import { handleError } from "./http/handle-error.js";
 import { requestLogger } from "./http/request-logger.js";
 import { createOrdersRouter } from "./orders/orders.routes.js";
+import { createPaymentsRouter } from "./payments/payments.routes.js";
 import { createProductsRouter } from "./products/products.routes.js";
 
 export interface AppOptions {
   prisma: PrismaClient;
   logger: Logger;
+  gateway: PaymentGateway;
   webOrigin: string;
   /** Limite por IP. */
   requestsPerMinute?: number;
@@ -26,6 +29,7 @@ export interface AppOptions {
 export function createApp({
   prisma,
   logger,
+  gateway,
   webOrigin,
   requestsPerMinute = 120,
 }: AppOptions): Express {
@@ -59,6 +63,8 @@ export function createApp({
   app.use("/auth", createAuthRouter(prisma, webOrigin.startsWith("https:")));
   app.use("/products", createProductsRouter(prisma));
   app.use("/orders", createOrdersRouter(prisma));
+  // Sem prefixo: as rotas ficam em /orders e em /payments.
+  app.use(createPaymentsRouter(prisma, gateway));
 
   app.use(
     "/docs",

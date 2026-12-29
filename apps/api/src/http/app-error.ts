@@ -18,6 +18,8 @@ export class AppError extends Error {
     readonly code: string,
     message: string,
     readonly details?: ErrorDetail[],
+    /** Pagamento que a interface deve retomar, quando o erro é causado por ele. */
+    readonly paymentId?: string,
   ) {
     super(message);
   }
