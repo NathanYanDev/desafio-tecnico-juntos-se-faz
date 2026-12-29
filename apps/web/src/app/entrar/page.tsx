@@ -17,7 +17,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <h1 className="text-4xl">Entrar</h1>
       <p className="mt-4">
         Ainda não tem conta?{" "}
-        <Link href={getAccountHref("/cadastro", returnPath)} className="text-pen underline">
+        {/* `replace` deixa só uma destas telas no histórico, para o botão voltar não passar por elas. */}
+        <Link replace href={getAccountHref("/cadastro", returnPath)} className="text-pen underline">
           Crie uma
         </Link>
         .

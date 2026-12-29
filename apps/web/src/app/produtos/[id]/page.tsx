@@ -1,27 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { cache } from "react";
 import { ProductCover } from "@/components/product-cover";
-import { ApiError, getProduct } from "@/lib/api";
+import { findProduct } from "@/lib/find-product";
 import { formatPrice } from "@/lib/format";
 
 interface ProductPageProps {
   params: Promise<{ id: string }>;
 }
-
-// O título e a página usam o mesmo produto. O cache evita buscá-lo duas vezes por visita.
-const findProduct = cache(async (id: string) => {
-  try {
-    return await getProduct(id);
-  } catch (error) {
-    // `invalid_request` é um ID que nem tem o formato certo: para quem visita, também não existe.
-    if (error instanceof ApiError && ["product_not_found", "invalid_request"].includes(error.code)) {
-      notFound();
-    }
-    throw error;
-  }
-});
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { name, description } = await findProduct((await params).id);

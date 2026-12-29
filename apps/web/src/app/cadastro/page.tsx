@@ -17,7 +17,8 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
       <h1 className="text-4xl">Criar conta</h1>
       <p className="mt-4">
         Já tem conta?{" "}
-        <Link href={getAccountHref("/entrar", returnPath)} className="text-pen underline">
+        {/* `replace` deixa só uma destas telas no histórico, para o botão voltar não passar por elas. */}
+        <Link replace href={getAccountHref("/entrar", returnPath)} className="text-pen underline">
           Entre
         </Link>
         .
