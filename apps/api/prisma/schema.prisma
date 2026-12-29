@@ -1,0 +1,111 @@
+// Os CHECKs e o índice único parcial de payments não aparecem aqui: estão no SQL da migration inicial.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrderStatus {
+  pending_payment
+  paid
+  cancelled
+
+  @@map("order_status")
+}
+
+enum PaymentStatus {
+  pending
+  approved
+  declined
+  failed
+  cancelled
+  expired
+
+  @@map("payment_status")
+}
+
+model User {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Sempre em minúsculas (CHECK), para que a unicidade não dependa de como o e-mail foi digitado.
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  sessions Session[]
+  orders   Order[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// Hash do token. O token em si fica só no cookie: quem ler o banco não consegue usar a sessão.
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Product {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug        String   @unique
+  name        String
+  description String
+  priceCents  Int      @map("price_cents")
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  orders Order[]
+
+  @@map("products")
+}
+
+model Order {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String      @map("user_id") @db.Uuid
+  productId     String      @map("product_id") @db.Uuid
+  customerName  String      @map("customer_name")
+  customerEmail String      @map("customer_email")
+  /// Cópia do preço do produto no momento da compra. Reajustes posteriores não alteram o pedido.
+  amountCents   Int         @map("amount_cents")
+  status        OrderStatus @default(pending_payment)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  product  Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  payments Payment[]
+
+  /// Histórico do usuário por data. O ID desempata pedidos do mesmo instante, para a paginação.
+  @@index([userId, createdAt, id])
+  @@map("orders")
+}
+
+model Payment {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId          String        @map("order_id") @db.Uuid
+  idempotencyKey   String        @unique @map("idempotency_key")
+  /// Vazio até o gateway confirmar a criação.
+  gatewayPaymentId String?       @unique @map("gateway_payment_id")
+  pixCode          String?       @map("pix_code")
+  amountCents      Int           @map("amount_cents")
+  status           PaymentStatus @default(pending)
+  failureReason    String?       @map("failure_reason")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  /// Tentativas de pagamento de um pedido, por data.
+  @@index([orderId, createdAt])
+  @@map("payments")
+}
