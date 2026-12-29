@@ -184,3 +184,19 @@ Banco de dados, com `pnpm --filter @loja/api <comando>`:
 | `db:deploy`  | Aplica as migrations existentes                        |
 | `db:seed`    | Cadastra ou atualiza os produtos de demonstração       |
 | `db:migrate` | Cria e aplica uma migration depois de alterar o schema |
+
+## Limitações conhecidas
+
+- **Sandbox oficial:** a integração só foi testada com o mock.
+- **Cobrança repetida no gateway:** a documentação dele não prevê chave de idempotência. Tentar de novo
+  após uma falha, ou enviar a mesma chave em requisições simultâneas, pode criar mais de uma cobrança
+  lá. A loja guarda só uma.
+- **Pagamento sem confirmação:** se o gateway falhar na criação e a `Idempotency-Key` se perder, o
+  pagamento continua pendente e impede novas tentativas no pedido. Não há rotina que o encerre.
+- **Sem conciliação:** a consulta do gateway responde sempre `pending`. Se um evento do webhook se
+  perder, a loja não tem como descobrir o status real.
+- **Sem expiração automática:** `expired` só chega pela simulação ou pelo webhook.
+- **Aprovação tardia:** se um pagamento cancelado ou expirado for aprovado depois, a loja responde 409 e
+  mantém o status. Não há estorno.
+- **Assinatura sem data:** um evento antigo do webhook pode ser reenviado. Ele não muda um pagamento já
+  encerrado.
