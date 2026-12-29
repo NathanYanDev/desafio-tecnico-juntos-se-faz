@@ -1,5 +1,10 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { countActiveProducts, findActiveProducts } from "./products.repository.js";
+import { AppError } from "../http/app-error.js";
+import {
+  countActiveProducts,
+  findActiveProductById,
+  findActiveProducts,
+} from "./products.repository.js";
 
 /** Lista uma página de produtos ativos. Uma página além da última vem vazia. */
 export async function listProducts(prisma: PrismaClient, page: number, pageSize: number) {
@@ -8,4 +13,14 @@ export async function listProducts(prisma: PrismaClient, page: number, pageSize:
   return { items, page, pageSize, total };
 }
 
-// TODO(nathan): produto por ID. Se ele não existir ou estiver inativo, lance um AppError 404.
+/**
+ * Devolve um produto ativo.
+ *
+ * @throws {AppError} 404 `product_not_found`. Vale também para produto inativo, para não revelar que
+ * ele existe.
+ */
+export async function getProduct(prisma: PrismaClient, id: string) {
+  const product = await findActiveProductById(prisma, id);
+  if (!product) throw new AppError(404, "product_not_found", "Produto não encontrado.");
+  return product;
+}

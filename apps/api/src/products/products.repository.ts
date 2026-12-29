@@ -20,4 +20,7 @@ export function countActiveProducts(prisma: PrismaClient) {
   return prisma.product.count({ where: { active: true } });
 }
 
-// TODO(nathan): busca de um produto ativo por ID, para GET /products/:id.
+/** Busca um produto ativo pelo ID. Devolve `null` se ele não existir ou estiver inativo. */
+export function findActiveProductById(prisma: PrismaClient, id: string) {
+  return prisma.product.findUnique({ where: { id, active: true }, select: publicFields });
+}

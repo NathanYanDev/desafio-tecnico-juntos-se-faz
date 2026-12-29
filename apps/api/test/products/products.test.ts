@@ -81,9 +81,44 @@ describe("GET /products", () => {
 });
 
 describe("GET /products/:id", () => {
-  // TODO(nathan): escreva estes testes junto com a rota.
-  it.todo("devolve o produto só com os campos públicos");
-  it.todo("responde 404 para um ID que não existe");
-  it.todo("responde 404 para um produto inativo");
-  it.todo("responde 400 para um ID que não é UUID");
+  it("devolve o produto só com os campos públicos", async () => {
+    const { id } = await createProduct();
+    await createProduct({ name: "Outro produto" });
+
+    const response = await request(app).get(`/products/${id}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      id,
+      name: "E-book",
+      description: "Descrição",
+      priceCents: 3990,
+    });
+  });
+
+  it("responde 404 para um ID que não existe", async () => {
+    const response = await request(app).get(`/products/${randomUUID()}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe("product_not_found");
+  });
+
+  it("responde 404 para um produto inativo", async () => {
+    const { id } = await createProduct({ active: false });
+
+    const response = await request(app).get(`/products/${id}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe("product_not_found");
+  });
+
+  it("responde 400 para um ID que não é UUID", async () => {
+    const response = await request(app).get("/products/123");
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toMatchObject({
+      code: "invalid_request",
+      details: [{ field: "id", message: "ID inválido" }],
+    });
+  });
 });

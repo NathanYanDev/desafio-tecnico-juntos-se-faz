@@ -81,10 +81,11 @@ API, acesse `http://localhost:4000/health`.
 
 ## Rotas da API
 
-| Rota            | O que faz                                                                     |
-| --------------- | ----------------------------------------------------------------------------- |
-| `GET /health`   | Informa se a API está no ar                                                   |
-| `GET /products` | Lista os produtos ativos. Aceita `page` e `pageSize` (padrão 12, máximo 50)   |
+| Rota                | O que faz                                                                   |
+| ------------------- | --------------------------------------------------------------------------- |
+| `GET /health`       | Informa se a API está no ar                                                 |
+| `GET /products`     | Lista os produtos ativos. Aceita `page` e `pageSize` (padrão 12, máximo 50) |
+| `GET /products/:id` | Mostra um produto ativo                                                     |
 
 Preços são sempre em centavos.
 
