@@ -15,6 +15,9 @@ export interface ApiConfig {
   databaseUrl: string;
   webOrigin: string;
   logLevel: (typeof logLevels)[number];
+  gateway: { baseUrl: string; token: string; timeoutMs: number };
+  /** Registra a rota que simula o desfecho de um pagamento. */
+  paymentSandboxControls: boolean;
 }
 
 const envSchema = z.object({
@@ -27,6 +30,11 @@ const envSchema = z.object({
       "use só protocolo, domínio e porta, sem barra no fim",
     ),
   LOG_LEVEL: z.enum(logLevels).default("info"),
+  GATEWAY_BASE_URL: z.url({ protocol: /^https?$/ }),
+  GATEWAY_TOKEN: z.string(),
+  GATEWAY_TIMEOUT_MS: z.coerce.number().int().min(1).max(60_000).default(5000),
+  // Só "true" e "false": um valor como "0" ou "sim" falha ao iniciar, em vez de ser interpretado.
+  PAYMENT_SANDBOX_CONTROLS: z.enum(["true", "false"]).default("false"),
 });
 
 /** O navegador compara a origem como texto: uma barra a mais já faria o CORS falhar em silêncio. */
@@ -60,11 +68,17 @@ export function loadConfig(env: NodeJS.ProcessEnv): ApiConfig {
     );
   }
 
-  const { API_PORT, DATABASE_URL, WEB_ORIGIN, LOG_LEVEL } = result.data;
+  const data = result.data;
   return {
-    port: API_PORT,
-    databaseUrl: DATABASE_URL,
-    webOrigin: WEB_ORIGIN,
-    logLevel: LOG_LEVEL,
+    port: data.API_PORT,
+    databaseUrl: data.DATABASE_URL,
+    webOrigin: data.WEB_ORIGIN,
+    logLevel: data.LOG_LEVEL,
+    gateway: {
+      baseUrl: data.GATEWAY_BASE_URL,
+      token: data.GATEWAY_TOKEN,
+      timeoutMs: data.GATEWAY_TIMEOUT_MS,
+    },
+    paymentSandboxControls: data.PAYMENT_SANDBOX_CONTROLS === "true",
   };
 }

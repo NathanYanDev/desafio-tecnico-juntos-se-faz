@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 
 const databaseUrl = "postgresql://loja:loja@localhost:5432/loja";
-const env = { DATABASE_URL: databaseUrl, WEB_ORIGIN: "http://localhost:3000" };
+const gatewayUrl = "http://localhost:4010/gateway/api/v1";
+const env = {
+  DATABASE_URL: databaseUrl,
+  WEB_ORIGIN: "http://localhost:3000",
+  GATEWAY_BASE_URL: gatewayUrl,
+  GATEWAY_TOKEN: "token",
+};
 
 describe("loadConfig", () => {
   it("usa valores padrão para o que é opcional, inclusive se vier vazio", () => {
@@ -11,16 +17,42 @@ describe("loadConfig", () => {
       databaseUrl,
       webOrigin: "http://localhost:3000",
       logLevel: "info",
+      gateway: { baseUrl: gatewayUrl, token: "token", timeoutMs: 5000 },
+      paymentSandboxControls: false,
     };
 
     expect(loadConfig(env)).toEqual(expected);
-    expect(loadConfig({ ...env, API_PORT: "", LOG_LEVEL: "" })).toEqual(expected);
+    expect(
+      loadConfig({
+        ...env,
+        API_PORT: "",
+        LOG_LEVEL: "",
+        GATEWAY_TIMEOUT_MS: "",
+        PAYMENT_SANDBOX_CONTROLS: "",
+      }),
+    ).toEqual(expected);
   });
 
   it("lê os valores do ambiente", () => {
     expect(
-      loadConfig({ ...env, API_PORT: "5000", WEB_ORIGIN: "https://loja.example", LOG_LEVEL: "warn" }),
-    ).toEqual({ port: 5000, databaseUrl, webOrigin: "https://loja.example", logLevel: "warn" });
+      loadConfig({
+        DATABASE_URL: databaseUrl,
+        API_PORT: "5000",
+        WEB_ORIGIN: "https://loja.example",
+        LOG_LEVEL: "warn",
+        GATEWAY_BASE_URL: "https://gateway.example/api/v1",
+        GATEWAY_TOKEN: "outro-token",
+        GATEWAY_TIMEOUT_MS: "800",
+        PAYMENT_SANDBOX_CONTROLS: "true",
+      }),
+    ).toEqual({
+      port: 5000,
+      databaseUrl,
+      webOrigin: "https://loja.example",
+      logLevel: "warn",
+      gateway: { baseUrl: "https://gateway.example/api/v1", token: "outro-token", timeoutMs: 800 },
+      paymentSandboxControls: true,
+    });
   });
 
   it.each(["abc", "0", "70000", "80.5"])("recusa a porta %s", (port) => {
@@ -40,6 +72,16 @@ describe("loadConfig", () => {
       expect(() => loadConfig({ ...env, DATABASE_URL: url })).toThrow(/DATABASE_URL/);
     },
   );
+
+  it.each([
+    ["GATEWAY_BASE_URL", undefined],
+    ["GATEWAY_BASE_URL", "localhost:4010"],
+    ["GATEWAY_TOKEN", ""],
+    ["GATEWAY_TIMEOUT_MS", "0"],
+    ["PAYMENT_SANDBOX_CONTROLS", "1"],
+  ])("recusa %s com valor %s", (name, value) => {
+    expect(() => loadConfig({ ...env, [name]: value })).toThrow(new RegExp(name));
+  });
 
   it("cita todas as variáveis inválidas sem mostrar os valores", () => {
     const load = () =>
