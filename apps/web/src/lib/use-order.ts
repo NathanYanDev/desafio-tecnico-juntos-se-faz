@@ -60,8 +60,10 @@ export function useOrder(orderId: string) {
     try {
       await action();
     } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-      setActionError(error);
+      // Uma falha do navegador, como não conseguir criar a chave fora de HTTPS, também precisa de aviso.
+      // O console guarda o motivo, que a tela não explica.
+      if (!(error instanceof ApiError)) console.error(error);
+      setActionError(error instanceof ApiError ? error : new ApiError("browser_error"));
     } finally {
       await load();
       setBusy(false);

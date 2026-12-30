@@ -3,6 +3,10 @@ const messages: Record<string, string> = {
   network_error: "Não foi possível conectar. Confira sua internet e tente de novo.",
   api_unavailable: "A loja está fora do ar no momento. Tente de novo em alguns minutos.",
 
+  // Criado pela tela do pedido, quando a falha é do próprio navegador
+  browser_error:
+    "O navegador não conseguiu concluir a ação. Confira se o endereço começa com https e se os dados do site estão permitidos.",
+
   // Requisição
   invalid_request: "Este endereço não é válido.",
   validation_error: "Confira os campos destacados.",
