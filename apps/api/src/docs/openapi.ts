@@ -1,12 +1,46 @@
 import type { JsonObject } from "swagger-ui-express";
+import type { ErrorDetail } from "../http/app-error.js";
+import { errorExample, examples, pendingPayment, type ErrorCode } from "./examples.js";
 
-// Escrito à mão. Ao mudar uma rota, atualize aqui: os testes só conferem se as rotas existem.
+// Escrito à mão. Ao mudar uma rota, atualize aqui e em `examples.ts`. Os testes conferem se as rotas
+// existem e se os exemplos correspondem às respostas, mas não as descrições.
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
-const json = (schema: object) => ({ "application/json": { schema } });
-const ok = (description: string, schema: string) => ({ description, content: json(ref(schema)) });
-const error = (description: string) => ({ description, content: json(ref("Error")) });
-const body = (schema: string) => ({ required: true, content: json(ref(schema)) });
+
+const ok = (description: string, schema: string, example: object) => ({
+  description,
+  content: { "application/json": { schema: ref(schema), example } },
+});
+
+const body = (schema: string, example: object) => ({
+  required: true,
+  content: { "application/json": { schema: ref(schema), example } },
+});
+
+/** Resposta de erro. Cada código vira um exemplo, com a explicação de quando acontece. */
+function errors(meanings: Partial<Record<ErrorCode, string>>, extra?: object) {
+  const entries = Object.entries(meanings) as [ErrorCode, string][];
+  return {
+    description: entries.map(([code, meaning]) => `\`${code}\`: ${meaning}`).join(". "),
+    content: {
+      "application/json": {
+        schema: ref("Error"),
+        examples: Object.fromEntries(
+          entries.map(([code, summary]) => [
+            code,
+            {
+              summary,
+              value: errorExample(code, code === "payment_pending" ? pendingPayment : extra),
+            },
+          ]),
+        ),
+      },
+    },
+  };
+}
+
+const invalidBody = (...details: ErrorDetail[]) =>
+  errors({ validation_error: "campos inválidos, listados em `details`" }, { details });
 
 const uuid = { type: "string", format: "uuid" };
 const slug = {
@@ -37,9 +71,17 @@ const pageParams = [
 ];
 
 const requiresSession = [{ session: [] }];
-const unauthenticated = error("`unauthenticated`: sem sessão ou sessão expirada");
-const invalidRequest = error("`invalid_request`: ID ou query inválidos");
-const invalidBody = error("`validation_error`: campos inválidos, listados em `details`");
+const unauthenticated = errors({ unauthenticated: "sem sessão ou sessão expirada" });
+const invalidId = errors(
+  { invalid_request: "o ID não é um UUID" },
+  { details: [{ field: "id", message: "ID inválido" }] },
+);
+const invalidQuery = errors(
+  { invalid_request: "query inválida" },
+  { details: [{ field: "page", message: "Demasiado pequeno: esperava que o número fosse >= 1" }] },
+);
+const orderNotFound = errors({ order_not_found: "não existe ou é de outra pessoa" });
+const paymentNotFound = errors({ payment_not_found: "não existe ou é de outra pessoa" });
 
 const orderProperties = {
   id: uuid,
@@ -74,7 +116,7 @@ export const openApiDocument: JsonObject = {
     title: "API da loja de produtos digitais",
     version: "0.1.0",
     description:
-      "Todas as rotas podem responder 429 `too_many_requests` e 500 `internal_error`, no mesmo formato dos demais erros. Só `/health` não tem limite de requisições.",
+      "Todas as rotas podem responder 429 `too_many_requests` e 500 `internal_error`, no mesmo formato dos demais erros. As que recebem corpo também respondem 400 `invalid_json` e 413 `payload_too_large`. Só `/health` não tem limite de requisições.",
   },
   tags: [{ name: "Autenticação" }, { name: "Produtos" }, { name: "Pedidos" }, { name: "Pagamentos" }, { name: "Serviço" }],
   paths: {
@@ -82,18 +124,25 @@ export const openApiDocument: JsonObject = {
       get: {
         tags: ["Serviço"],
         summary: "Informa se a API está no ar",
-        responses: { 200: ok("No ar", "Health") },
+        responses: { 200: ok("No ar", "Health", { status: "ok" }) },
       },
     },
     "/auth/register": {
       post: {
         tags: ["Autenticação"],
         summary: "Cadastra um usuário e abre a sessão",
-        requestBody: body("RegisterInput"),
+        requestBody: body("RegisterInput", examples.credentials),
         responses: {
-          201: ok("Usuário criado. O cookie `session` vai no header Set-Cookie", "User"),
-          409: error("`email_already_registered`"),
-          422: invalidBody,
+          201: ok(
+            "Usuário criado. O cookie `session` vai no header Set-Cookie",
+            "User",
+            examples.user,
+          ),
+          409: errors({ email_already_registered: "já existe uma conta com este e-mail" }),
+          422: invalidBody(
+            { field: "email", message: "E-mail inválido" },
+            { field: "password", message: "A senha precisa ter pelo menos 8 caracteres" },
+          ),
         },
       },
     },
@@ -101,11 +150,15 @@ export const openApiDocument: JsonObject = {
       post: {
         tags: ["Autenticação"],
         summary: "Abre a sessão",
-        requestBody: body("LoginInput"),
+        requestBody: body("LoginInput", examples.credentials),
         responses: {
-          200: ok("Sessão aberta. O cookie `session` vai no header Set-Cookie", "User"),
-          401: error("`invalid_credentials`: e-mail ou senha incorretos"),
-          422: invalidBody,
+          200: ok(
+            "Sessão aberta. O cookie `session` vai no header Set-Cookie",
+            "User",
+            examples.user,
+          ),
+          401: errors({ invalid_credentials: "e-mail ou senha incorretos" }),
+          422: invalidBody({ field: "password", message: "Informe a senha" }),
         },
       },
     },
@@ -121,7 +174,10 @@ export const openApiDocument: JsonObject = {
         tags: ["Autenticação"],
         summary: "Mostra o usuário logado",
         security: requiresSession,
-        responses: { 200: ok("Usuário da sessão", "User"), 401: unauthenticated },
+        responses: {
+          200: ok("Usuário da sessão", "User", examples.user),
+          401: unauthenticated,
+        },
       },
     },
     "/products": {
@@ -129,7 +185,10 @@ export const openApiDocument: JsonObject = {
         tags: ["Produtos"],
         summary: "Lista os produtos ativos, em ordem alfabética",
         parameters: pageParams,
-        responses: { 200: ok("Uma página de produtos", "ProductPage"), 400: invalidRequest },
+        responses: {
+          200: ok("Uma página de produtos", "ProductPage", examples.productPage),
+          400: invalidQuery,
+        },
       },
     },
     "/products/{id}": {
@@ -138,9 +197,9 @@ export const openApiDocument: JsonObject = {
         summary: "Mostra um produto ativo",
         parameters: [idParam],
         responses: {
-          200: ok("Produto", "Product"),
-          400: invalidRequest,
-          404: error("`product_not_found`: não existe ou está inativo"),
+          200: ok("Produto", "Product", examples.product),
+          400: invalidId,
+          404: errors({ product_not_found: "não existe ou está inativo" }),
         },
       },
     },
@@ -150,12 +209,15 @@ export const openApiDocument: JsonObject = {
         summary: "Cria um pedido",
         description: "O valor vem do banco. Preço ou status enviados no corpo são ignorados.",
         security: requiresSession,
-        requestBody: body("OrderInput"),
+        requestBody: body("OrderInput", examples.orderInput),
         responses: {
-          201: ok("Pedido criado", "Order"),
+          201: ok("Pedido criado", "Order", examples.newOrder),
           401: unauthenticated,
-          404: error("`product_not_found`: não existe ou está inativo"),
-          422: invalidBody,
+          404: errors({ product_not_found: "não existe ou está inativo" }),
+          422: invalidBody(
+            { field: "customerName", message: "Informe o nome" },
+            { field: "customerEmail", message: "E-mail inválido" },
+          ),
         },
       },
       get: {
@@ -164,8 +226,8 @@ export const openApiDocument: JsonObject = {
         security: requiresSession,
         parameters: [{ name: "status", in: "query", schema: orderStatus }, ...pageParams],
         responses: {
-          200: ok("Uma página de pedidos", "OrderPage"),
-          400: invalidRequest,
+          200: ok("Uma página de pedidos", "OrderPage", examples.orderPage),
+          400: invalidQuery,
           401: unauthenticated,
         },
       },
@@ -177,10 +239,10 @@ export const openApiDocument: JsonObject = {
         security: requiresSession,
         parameters: [idParam],
         responses: {
-          200: ok("Pedido", "Order"),
-          400: invalidRequest,
+          200: ok("Pedido", "Order", examples.paidOrder),
+          400: invalidId,
           401: unauthenticated,
-          404: error("`order_not_found`: não existe ou é de outra pessoa"),
+          404: orderNotFound,
         },
       },
     },
@@ -202,18 +264,33 @@ export const openApiDocument: JsonObject = {
           },
         ],
         responses: {
-          200: ok("Chave repetida: o pagamento que já existia", "Payment"),
-          201: ok("Pagamento criado", "Payment"),
-          400: error("`invalid_request`: ID ou `Idempotency-Key` ausente ou inválido"),
+          200: ok("Chave repetida: o pagamento que já existia", "Payment", examples.payment),
+          201: ok("Pagamento criado", "Payment", examples.payment),
+          400: errors(
+            { invalid_request: "ID inválido, ou `Idempotency-Key` ausente ou inválida" },
+            {
+              details: [
+                {
+                  field: "Idempotency-Key",
+                  message: "Envie um UUID no header Idempotency-Key",
+                },
+              ],
+            },
+          ),
           401: unauthenticated,
-          404: error("`order_not_found`: não existe ou é de outra pessoa"),
-          409: error(
-            "`payment_pending`: já há um pagamento pendente, informado em `paymentId`. `order_not_payable`: pedido pago ou cancelado. `idempotency_key_reused`: chave usada em outro pedido",
-          ),
-          502: error(
-            "`gateway_unavailable`: resultado desconhecido, o pagamento continua pendente. `payment_failed`: o gateway recusou",
-          ),
-          504: error("`gateway_timeout`: resultado desconhecido, o pagamento continua pendente"),
+          404: orderNotFound,
+          409: errors({
+            payment_pending: "já há um pagamento pendente, informado em `paymentId`",
+            order_not_payable: "pedido pago ou cancelado",
+            idempotency_key_reused: "chave usada em outro pedido",
+          }),
+          502: errors({
+            gateway_unavailable: "resultado desconhecido, o pagamento continua pendente",
+            payment_failed: "o gateway recusou ou respondeu dados inesperados",
+          }),
+          504: errors({
+            gateway_timeout: "resultado desconhecido, o pagamento continua pendente",
+          }),
         },
       },
     },
@@ -225,10 +302,10 @@ export const openApiDocument: JsonObject = {
         security: requiresSession,
         parameters: [idParam],
         responses: {
-          200: ok("Pagamento", "Payment"),
-          400: invalidRequest,
+          200: ok("Pagamento", "Payment", examples.approvedPayment),
+          400: invalidId,
           401: unauthenticated,
-          404: error("`payment_not_found`: não existe ou é de outra pessoa"),
+          404: paymentNotFound,
         },
       },
     },
@@ -240,18 +317,26 @@ export const openApiDocument: JsonObject = {
           "Só existe com `PAYMENT_SANDBOX_CONTROLS=true`. `approve` leva o pedido a `paid` e `cancel`, a `cancelled`. `decline` e `expire` permitem nova tentativa. Repetir a mesma ação não tem efeito.",
         security: requiresSession,
         parameters: [idParam],
-        requestBody: body("SimulationInput"),
+        requestBody: body("SimulationInput", examples.simulation),
         responses: {
-          200: ok("Pagamento com o status final", "Payment"),
-          400: invalidRequest,
+          200: ok("Pagamento com o status final", "Payment", examples.approvedPayment),
+          400: invalidId,
           401: unauthenticated,
-          404: error("`payment_not_found`: não existe ou é de outra pessoa"),
-          409: error(
-            "`payment_already_final`: terminou em outro status. `payment_not_confirmed`: o gateway ainda não confirmou a criação",
-          ),
-          422: invalidBody,
-          502: error("`gateway_unavailable` ou `simulation_failed`: o pagamento não muda"),
-          504: error("`gateway_timeout`: o pagamento não muda"),
+          404: paymentNotFound,
+          409: errors({
+            payment_already_final: "terminou em outro status",
+            payment_not_confirmed: "o gateway ainda não confirmou a criação",
+          }),
+          422: invalidBody({
+            field: "action",
+            message:
+              'Opção inválida: esperava uma das seguintes opções: "approve"|"decline"|"cancel"|"expire"',
+          }),
+          502: errors({
+            gateway_unavailable: "o gateway não respondeu, e o pagamento não muda",
+            simulation_failed: "o gateway recusou, e o pagamento não muda",
+          }),
+          504: errors({ gateway_timeout: "o gateway demorou, e o pagamento não muda" }),
         },
       },
     },
@@ -270,14 +355,18 @@ export const openApiDocument: JsonObject = {
             schema: { type: "string" },
           },
         ],
-        requestBody: body("PaymentEvent"),
+        requestBody: body("PaymentEvent", examples.paymentEvent),
         responses: {
-          200: ok("Evento aplicado, ou já aplicado antes", "WebhookReceipt"),
-          400: error("`invalid_json`"),
-          401: error("`invalid_signature`: ausente ou não corresponde ao corpo"),
-          404: error("`payment_not_found`"),
-          409: error("`payment_already_final`: terminou em outro status"),
-          422: invalidBody,
+          200: ok("Evento aplicado, ou já aplicado antes", "WebhookReceipt", { received: true }),
+          400: errors({ invalid_json: "o corpo não é um JSON válido" }),
+          401: errors({ invalid_signature: "ausente ou não corresponde ao corpo" }),
+          404: errors({ payment_not_found: "nenhum pagamento tem este ID do gateway" }),
+          409: errors({ payment_already_final: "terminou em outro status" }),
+          422: invalidBody({
+            field: "status",
+            message:
+              'Opção inválida: esperava uma das seguintes opções: "approved"|"declined"|"failed"|"cancelled"|"expired"',
+          }),
         },
       },
     },

@@ -236,7 +236,7 @@ build do site e o teste de ponta a ponta. A configuração fica em `.github/work
 | `POST /webhooks/payments`             | Recebe um evento de pagamento. Exige assinatura                                |
 
 Preços são sempre em centavos. A sessão fica em um cookie `httpOnly` e dura 7 dias. A documentação
-completa, com os campos e os erros de cada rota, fica em `http://localhost:4000/docs`.
+completa, com exemplos de sucesso e erro de cada rota, fica em `http://localhost:4000/docs`.
 
 ### Exemplos
 
