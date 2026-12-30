@@ -233,8 +233,14 @@ Site, com `pnpm --filter @loja/web <comando>`:
 - **Pedido repetido:** a criação do pedido não tem chave de idempotência. Se a conexão cair logo após o
   envio e a pessoa tentar de novo, podem ficar dois pedidos sem pagamento.
 - **Site fora de HTTPS:** o navegador só cria a chave em HTTPS ou em `localhost`. Abrir o site local pelo
-  IP da máquina, em um celular, não permite gerar o Pix.
-- **API fora do ar:** sem resposta sobre a sessão, o site trata a pessoa como não logada.
+  IP da máquina, em um celular, não permite gerar o Pix. A tela avisa.
+- **Resposta inesperada do gateway:** se ele responder com sucesso, mas com dados diferentes dos
+  documentados, o pagamento é encerrado como `failed`. A cobrança pode ter sido criada lá, e uma nova
+  tentativa criaria outra. Mantê-lo pendente evitaria isso, mas deixaria o pedido preso se o erro se
+  repetisse.
+- **Limite de requisições compartilhado:** a API aceita 600 requisições por minuto por IP, e 20 somando
+  login e cadastro. Sem um proxy confiável configurado em `TRUST_PROXY_HOPS`, todos os visitantes do site
+  chegam com o mesmo IP e dividem esses limites. A contagem fica na memória de cada instância da API.
 - **Sem conciliação:** a consulta do gateway responde sempre `pending`. Se um evento do webhook se
   perder, a loja não tem como descobrir o status real.
 - **Sem expiração automática:** `expired` só chega pela simulação ou pelo webhook.
