@@ -3,6 +3,8 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+  // O Node exige a extensão nos imports. Sem isto, o Prisma a omite por causa do tsconfig.
+  importFileExtension = "js"
 }
 
 datasource db {

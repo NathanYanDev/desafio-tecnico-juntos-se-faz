@@ -1,0 +1,9 @@
+{
+  "regions": ["gru1"],
+  "buildCommand": "pnpm exec prisma generate",
+  "functions": {
+    "index.ts": {
+      "includeFiles": "../../node_modules/.pnpm/swagger-ui-dist@*/node_modules/swagger-ui-dist/{swagger-ui.css,swagger-ui-bundle.js,swagger-ui-standalone-preset.js,favicon-*.png}"
+    }
+  }
+}
