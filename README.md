@@ -3,15 +3,41 @@
 Loja simples com checkout via Pix simulado, feita para o desafio técnico de Desenvolvedor Full Stack
 Júnior da Juntos se Faz.
 
-> Projeto em desenvolvimento.
+O objetivo é mostrar o caminho completo de uma compra: catálogo, cadastro, pedido, pagamento e
+acompanhamento do status, com os dados em banco e as falhas do pagamento tratadas.
 
-## Estrutura
+## Tecnologias
 
-| Pasta               | Conteúdo                                |
-| ------------------- | --------------------------------------- |
-| `apps/web`          | Site da loja                            |
-| `apps/api`          | API da loja                             |
-| `apps/gateway-mock` | Simulação local do gateway de pagamento |
+| Parte           | Tecnologias                                               |
+| --------------- | --------------------------------------------------------- |
+| Site            | Next.js 15, React 19, TypeScript, Tailwind CSS 4          |
+| API             | Express 5, TypeScript, Zod, Prisma 7, Pino, Helmet        |
+| Banco de dados  | PostgreSQL 17                                             |
+| Mock do gateway | Express 5, TypeScript                                     |
+| Testes          | Vitest, Supertest, Testing Library                        |
+| Documentação    | OpenAPI, com Swagger UI                                   |
+| Projeto         | Monorepo com pnpm workspaces, Docker Compose para o banco |
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  N[Navegador] -->|"/api/*"| W[Site<br>apps/web]
+  W -->|encaminha| A[API<br>apps/api]
+  A --> B[(PostgreSQL)]
+  A -->|HTTP| G[Mock do gateway<br>apps/gateway-mock]
+```
+
+| Pasta               | Responsabilidade                                                                  |
+| ------------------- | --------------------------------------------------------------------------------- |
+| `apps/web`          | Telas. Não acessa o banco nem o gateway                                           |
+| `apps/api`          | Regras de negócio, sessão, banco e integração. O token do gateway não vai ao site |
+| `apps/gateway-mock` | Simulação local do gateway de pagamento, em um serviço separado                   |
+
+Na API, cada assunto (`auth`, `products`, `orders`, `payments`) tem três camadas: rotas, que validam a
+entrada; serviço, com as regras; e repositório, com o acesso ao banco. O gateway fica atrás da interface
+`PaymentGateway`, em `apps/api/src/gateway`. Para usar o original no lugar do mock, mudam só
+`GATEWAY_BASE_URL` e `GATEWAY_TOKEN`.
 
 ## Pagamento simulado
 
@@ -19,6 +45,22 @@ Nenhum pagamento é real. O acesso ao sandbox oficial exigia pagamento, por isso
 simulação. O projeto utiliza um mock baseado na [documentação pública do gateway](https://www.juntosefaz.com.br/gateway/docs).
 
 Limitação: a integração não foi testada contra o sandbox oficial.
+
+### Fluxo
+
+O gateway escolhido é o da Juntos se Faz, com Pix.
+
+1. A pessoa entra na conta e cria o pedido. A API lê o preço do banco, nunca do navegador.
+2. Ao gerar o Pix, a API grava o pagamento como `pending` e só depois chama o gateway. Se ele não
+   responder, a tentativa não se perde e pode ser retomada.
+3. O gateway devolve o código Pix, e a tela passa a consultar o status.
+4. O desfecho chega pelo simulador da tela ou pelo webhook assinado. A API muda o pagamento e o pedido
+   na mesma transação do banco.
+5. Aprovado, o pedido fica pago. Recusado, expirado ou com falha, aceita um novo Pix. Cancelado, é
+   encerrado.
+
+Só um pagamento `pending` muda de status. Um pagamento cancelado, por exemplo, não pode ser aprovado
+depois.
 
 ### Mock do gateway
 
@@ -49,7 +91,24 @@ pnpm install
 cp .env.example .env
 ```
 
-As variáveis de ambiente estão explicadas no próprio `.env.example`.
+Os valores do `.env.example` já funcionam localmente e não são segredos reais. O arquivo explica cada
+variável com mais detalhes:
+
+| Variável                   | Para que serve                                        |
+| -------------------------- | ----------------------------------------------------- |
+| `API_PORT`                 | Porta da API                                          |
+| `WEB_ORIGIN`               | Endereço do site, única origem aceita pelo CORS       |
+| `API_URL`                  | Endereço da API para o servidor do site               |
+| `TRUST_PROXY_HOPS`         | Quantos proxies confiáveis informam o IP do visitante |
+| `LOG_LEVEL`                | Nível dos logs da API                                 |
+| `DATABASE_URL`             | Conexão com o PostgreSQL                              |
+| `GATEWAY_BASE_URL`         | Endereço do gateway                                   |
+| `GATEWAY_TOKEN`            | Token do gateway. Secreto                             |
+| `GATEWAY_TIMEOUT_MS`       | Tempo máximo de espera pelo gateway                   |
+| `PAYMENT_SANDBOX_CONTROLS` | Liga o simulador de pagamento, na API e na tela       |
+| `PAYMENT_WEBHOOK_SECRET`   | Assina os eventos do webhook. Secreto                 |
+| `MOCK_PORT`                | Porta do mock do gateway                              |
+| `MOCK_SCENARIO`            | Falha que o mock simula                               |
 
 ### Banco de dados
 
@@ -67,10 +126,6 @@ pnpm --filter @loja/api db:deploy
 pnpm --filter @loja/api db:seed
 ```
 
-Os testes da API também precisam do PostgreSQL no ar. Eles usam um banco próprio, `loja_test`, criado
-e recriado automaticamente. Para usar outro servidor, defina `TEST_DATABASE_URL` no ambiente; o nome
-do banco precisa terminar em `_test`.
-
 ### Execução
 
 ```bash
@@ -87,6 +142,21 @@ Sobe os três serviços:
 
 Para comprar, escolha um material, crie uma conta e gere o Pix. Na tela do pedido, o painel "Simulador
 sandbox" faz o papel do banco: aprova, recusa, expira ou cancela o pagamento.
+
+### Testes
+
+Com o PostgreSQL no ar:
+
+```bash
+pnpm test
+pnpm typecheck
+```
+
+Para rodar os de um só app, use `pnpm --filter @loja/api test`, `@loja/web` ou `@loja/gateway-mock`.
+
+Os testes da API usam PostgreSQL real, em um banco próprio, `loja_test`, criado e recriado
+automaticamente. Para usar outro servidor, defina `TEST_DATABASE_URL` no ambiente; o nome do banco
+precisa terminar em `_test`.
 
 ## Site
 
@@ -127,7 +197,99 @@ sandbox" faz o papel do banco: aprova, recusa, expira ou cancela o pagamento.
 | `POST /sandbox/payments/:id/simulate` | Simula o desfecho do pagamento com `action`. Exige login                       |
 | `POST /webhooks/payments`             | Recebe um evento de pagamento. Exige assinatura                                |
 
-Preços são sempre em centavos. A sessão fica em um cookie `httpOnly` e dura 7 dias.
+Preços são sempre em centavos. A sessão fica em um cookie `httpOnly` e dura 7 dias. A documentação
+completa, com os campos e os erros de cada rota, fica em `http://localhost:4000/docs`.
+
+### Exemplos
+
+Uma compra completa pelo terminal, com a API e o mock no ar. O `curl` guarda o cookie de sessão em
+`cookies.txt`.
+
+Cadastro (201):
+
+```bash
+curl -c cookies.txt http://localhost:4000/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{ "email": "ana@example.com", "password": "senha-segura" }'
+```
+
+```json
+{ "id": "e582c5eb-46de-418e-b906-0a3a64a6a452", "email": "ana@example.com" }
+```
+
+Produtos (200):
+
+```bash
+curl 'http://localhost:4000/products?pageSize=1'
+```
+
+```json
+{
+  "items": [
+    {
+      "id": "1352e363-cd3b-4712-ae74-eafc1441af54",
+      "slug": "checklist-de-deploy",
+      "name": "Checklist de deploy",
+      "description": "Uma página em PDF com o que conferir antes e depois de publicar um projeto.",
+      "priceCents": 990
+    }
+  ],
+  "page": 1,
+  "pageSize": 1,
+  "total": 6
+}
+```
+
+Pedido (201). Os IDs mudam a cada instalação: use o de um produto da sua lista.
+
+```bash
+curl -b cookies.txt http://localhost:4000/orders \
+  -H 'Content-Type: application/json' \
+  -d '{ "productId": "<ID do produto>", "customerName": "Ana Souza", "customerEmail": "ana@example.com" }'
+```
+
+```json
+{
+  "id": "c92dc2f0-3747-4219-b89a-9882afc924bb",
+  "status": "pending_payment",
+  "amountCents": 990,
+  "createdAt": "2026-12-30T17:55:51.823Z",
+  "product": {
+    "id": "1352e363-cd3b-4712-ae74-eafc1441af54",
+    "slug": "checklist-de-deploy",
+    "name": "Checklist de deploy"
+  },
+  "payment": null
+}
+```
+
+Pagamento (201):
+
+```bash
+curl -b cookies.txt -X POST http://localhost:4000/orders/<ID do pedido>/payments \
+  -H 'Idempotency-Key: 5373cda0-71df-4eb8-9df5-850801d666af'
+```
+
+```json
+{
+  "id": "28db3612-ca38-4cd0-b707-5efb443bb55e",
+  "orderId": "c92dc2f0-3747-4219-b89a-9882afc924bb",
+  "status": "pending",
+  "amountCents": 990,
+  "pixCode": "SIMULATED_PIX_NOT_PAYABLE_payments_85b8cca379c4c8b4",
+  "createdAt": "2026-12-30T17:55:51.858Z"
+}
+```
+
+Aprovação simulada (200). A resposta é o mesmo pagamento, com `"status": "approved"`:
+
+```bash
+curl -b cookies.txt http://localhost:4000/sandbox/payments/<ID do pagamento>/simulate \
+  -H 'Content-Type: application/json' \
+  -d '{ "action": "approve" }'
+```
+
+Depois disso, `GET /orders/<ID do pedido>` mostra o pedido como `paid`.
 
 ### Criação do pagamento
 
@@ -195,6 +357,21 @@ Todos seguem o mesmo formato. `details` só aparece em erros de validação, e
 { "error": { "code": "route_not_found", "message": "Rota não encontrada." } }
 ```
 
+Um pedido com nome vazio e e-mail inválido, por exemplo, responde 422:
+
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "Confira os dados.",
+    "details": [
+      { "field": "customerName", "message": "Informe o nome" },
+      { "field": "customerEmail", "message": "E-mail inválido" }
+    ]
+  }
+}
+```
+
 Cada resposta traz um `X-Request-Id`, que também aparece no log da requisição.
 
 ## Scripts
@@ -248,3 +425,10 @@ Site, com `pnpm --filter @loja/web <comando>`:
   mantém o status. Não há estorno.
 - **Assinatura sem data:** um evento antigo do webhook pode ser reenviado. Ele não muda um pagamento já
   encerrado.
+
+## Uso de IA
+
+<!-- TODO(nathan): resumir ferramentas e etapas, o que foi feito com IA e para quê, e como o código foi
+revisado, validado e testado. O edital pede isso no próprio README. -->
+
+O registro de cada fase está em [docs/uso-de-ia.md](docs/uso-de-ia.md).
