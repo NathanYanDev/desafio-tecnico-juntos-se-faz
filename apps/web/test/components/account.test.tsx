@@ -140,6 +140,13 @@ describe("AccountNav", () => {
     expect(link.getAttribute("href")).toBe("/entrar?voltar=%2Fprodutos%2Fp1");
   });
 
+  it("oferece o login quando não consegue saber se há alguém logado", async () => {
+    vi.mocked(getCurrentUser).mockRejectedValue(new ApiError("too_many_requests"));
+    renderNav();
+
+    expect(await screen.findByRole("link", { name: "Entrar" })).toBeDefined();
+  });
+
   it("encerra a sessão", async () => {
     vi.mocked(getCurrentUser).mockResolvedValue(ana);
     vi.mocked(logout).mockResolvedValue();

@@ -121,6 +121,35 @@ describe("OrderView", () => {
     expect(await screen.findByText("PIX-1")).toBeDefined();
   });
 
+  it("não leva ao login por uma falha temporária e carrega o pedido ao tentar de novo", async () => {
+    vi.mocked(getCurrentUser).mockRejectedValueOnce(new ApiError("too_many_requests"));
+    vi.mocked(getOrder).mockResolvedValue(order(pending));
+    renderOrder();
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Aguarde um minuto");
+    expect(router.replace).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+
+    expect(await screen.findByText("PIX-1")).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("avisa quando o navegador não consegue criar a chave do Pix", async () => {
+    vi.mocked(getOrder).mockResolvedValue(order());
+    vi.spyOn(crypto, "randomUUID").mockImplementation(() => {
+      throw new TypeError("crypto.randomUUID is not a function");
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    renderOrder();
+
+    await user.click(await screen.findByRole("button", { name: "Gerar código Pix" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("https");
+    expect(log).toHaveBeenCalledWith(expect.any(TypeError));
+    expect(createPayment).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
   it("leva ao login se a sessão tiver expirado", async () => {
     vi.mocked(getOrder).mockRejectedValue(new ApiError("unauthenticated"));
     renderOrder();

@@ -34,6 +34,16 @@ function renderForm() {
 const submit = async () =>
   userEvent.click(await screen.findByRole("button", { name: "Ir para o pagamento" }));
 
+it("não leva ao login quando a consulta da sessão falha", async () => {
+  vi.mocked(getCurrentUser).mockRejectedValueOnce(new ApiError("api_unavailable"));
+  renderForm();
+
+  await userEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+
+  expect(await screen.findByLabelText("Nome")).toBeDefined();
+  expect(router.replace).not.toHaveBeenCalled();
+});
+
 describe("CheckoutForm", () => {
   beforeEach(renderForm);
 

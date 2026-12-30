@@ -44,6 +44,17 @@ const history = (page = 1, status?: OrderStatus) => (
 const summary = () => screen.getByRole("status").textContent;
 
 describe("OrderHistory", () => {
+  it("não leva ao login quando a consulta da sessão falha", async () => {
+    vi.mocked(getCurrentUser).mockRejectedValueOnce(new ApiError("api_unavailable"));
+    vi.mocked(listOrders).mockResolvedValue(pageOf([order]));
+    render(history());
+
+    await userEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
+
+    expect(await screen.findByRole("link", { name: "Guia prático de Git" })).toBeDefined();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   it("mostra cada pedido com data, valor e status, e leva à tela dele", async () => {
     vi.mocked(listOrders).mockResolvedValue(pageOf([order]));
     render(history());

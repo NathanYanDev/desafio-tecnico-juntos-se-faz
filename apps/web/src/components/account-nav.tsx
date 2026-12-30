@@ -9,15 +9,16 @@ import { useSession } from "./session-provider";
 
 /** Parte do cabeçalho que muda com o login. */
 export function AccountNav() {
-  const { user, setUser } = useSession();
+  const { user, setUser, error } = useSession();
   const pathname = usePathname();
   const router = useRouter();
   const [failed, setFailed] = useState(false);
 
   // Enquanto não se sabe, nada aparece: mostrar "Entrar" a quem já entrou seria pior.
-  if (user === undefined) return null;
+  if (user === undefined && !error) return null;
 
-  if (user === null) {
+  // Se a consulta falhou, o login continua ao alcance de quem precisar dele.
+  if (!user) {
     const isAccountPage = pathname === "/entrar" || pathname === "/cadastro";
     return (
       <Link

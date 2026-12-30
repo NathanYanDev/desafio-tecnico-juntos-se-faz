@@ -9,6 +9,7 @@ import { orderStatuses } from "@/lib/order-status";
 import { useRequiredUser } from "@/lib/use-required-user";
 import { Pagination } from "./pagination";
 import { ProductCover } from "./product-cover";
+import { SessionError } from "./session-error";
 import { useSession } from "./session-provider";
 
 interface OrderHistoryProps {
@@ -27,7 +28,7 @@ interface Result {
 /** Pedidos da pessoa logada, com filtro por status e paginação. Os dois ficam na URL. */
 export function OrderHistory({ page, status }: OrderHistoryProps) {
   const user = useRequiredUser();
-  const { setUser } = useSession();
+  const { setUser, error: sessionError } = useSession();
   const [result, setResult] = useState<Result>();
   const [attempt, setAttempt] = useState(0);
 
@@ -68,6 +69,8 @@ export function OrderHistory({ page, status }: OrderHistoryProps) {
     setResult(undefined);
     setAttempt(attempt + 1);
   }
+
+  if (sessionError) return <SessionError error={sessionError} />;
 
   return (
     <>

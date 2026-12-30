@@ -11,6 +11,8 @@ import { PaymentStatus } from "./payment-status";
 import { PixCode } from "./pix-code";
 import { PurchaseSummary } from "./purchase-summary";
 import { SandboxPanel } from "./sandbox-panel";
+import { SessionError } from "./session-error";
+import { useSession } from "./session-provider";
 
 interface OrderViewProps {
   orderId: string;
@@ -21,6 +23,7 @@ interface OrderViewProps {
 /** Tela de um pedido: gera o Pix, acompanha o pagamento e permite nova tentativa. */
 export function OrderView({ orderId, sandboxEnabled }: OrderViewProps) {
   const user = useRequiredUser();
+  const { error: sessionError } = useSession();
   const { order, loadError, actionError, busy, load, run } = useOrder(orderId);
   const paymentRef = useRef<HTMLElement>(null);
   const hasActed = useRef(false);
@@ -32,6 +35,14 @@ export function OrderView({ orderId, sandboxEnabled }: OrderViewProps) {
     }
   }, [busy, order]);
 
+  if (sessionError) {
+    return (
+      <>
+        <h1 className="text-4xl">Seu pedido</h1>
+        <SessionError error={sessionError} />
+      </>
+    );
+  }
   // `invalid_request` é um endereço que nem tem o formato de um pedido.
   if (loadError && ["order_not_found", "invalid_request"].includes(loadError.code)) {
     return <OrderNotFound />;

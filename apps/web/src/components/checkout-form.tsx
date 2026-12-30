@@ -6,15 +6,17 @@ import { ApiError, createOrder, type FieldError } from "@/lib/api";
 import { useFormSubmit } from "@/lib/use-form-submit";
 import { useRequiredUser } from "@/lib/use-required-user";
 import { FormField } from "./form-field";
+import { SessionError } from "./session-error";
 import { useSession } from "./session-provider";
 
 /** Dados de quem compra. Cria o pedido e segue para o pagamento, que é feito na tela do pedido. */
 export function CheckoutForm({ productId }: { productId: string }) {
   const router = useRouter();
   const user = useRequiredUser();
-  const { setUser } = useSession();
+  const { setUser, error: sessionError } = useSession();
   const { formRef, sending, message, getFieldError, submit } = useFormSubmit();
 
+  if (sessionError) return <SessionError error={sessionError} />;
   if (!user) return <p role="status">Carregando…</p>;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
