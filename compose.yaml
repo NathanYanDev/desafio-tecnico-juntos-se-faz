@@ -1,5 +1,10 @@
 name: loja-produtos-digitais
 
+# `docker compose up -d --wait` sobe só o PostgreSQL, para usar com o `pnpm dev`.
+# `docker compose --profile app up -d --wait --build` sobe a loja completa, sem precisar de .env.
+#
+# Os segredos abaixo são fictícios, os mesmos do .env.example, e servem só para uso local.
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -16,6 +21,98 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+
+  gateway-mock:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/gateway-mock/Dockerfile
+    init: true
+    environment:
+      MOCK_PORT: 4010
+      GATEWAY_TOKEN: token-local-de-desenvolvimento
+      # normal | timeout | error | unavailable | rate_limit
+      MOCK_SCENARIO: ${MOCK_SCENARIO:-normal}
+    ports:
+      - "127.0.0.1:4010:4010"
+    healthcheck:
+      # O /health do gateway também exige o token.
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          const headers = { Authorization: `Bearer $${process.env.GATEWAY_TOKEN}` };
+          fetch("http://127.0.0.1:4010/gateway/api/v1/health", { headers })
+            .then(({ ok }) => process.exit(ok ? 0 : 1), () => process.exit(1));
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      gateway-mock:
+        condition: service_healthy
+    environment:
+      API_PORT: 4000
+      WEB_ORIGIN: http://localhost:3000
+      TRUST_PROXY_HOPS: 0
+      LOG_LEVEL: info
+      DATABASE_URL: postgresql://loja:loja@postgres:5432/loja
+      GATEWAY_BASE_URL: http://gateway-mock:4010/gateway/api/v1
+      GATEWAY_TOKEN: token-local-de-desenvolvimento
+      GATEWAY_TIMEOUT_MS: 5000
+      PAYMENT_SANDBOX_CONTROLS: "true"
+      PAYMENT_WEBHOOK_SECRET: segredo-local-de-desenvolvimento-do-webhook
+    ports:
+      - "127.0.0.1:4000:4000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          fetch("http://127.0.0.1:4000/health")
+            .then(({ ok }) => process.exit(ok ? 0 : 1), () => process.exit(1));
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Endereço da API dentro da rede do Compose. O navegador não o recebe.
+        API_URL: http://api:4000
+    init: true
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      PAYMENT_SANDBOX_CONTROLS: "true"
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      # A tela de login não consulta a API: aqui interessa só se o site está no ar.
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          fetch("http://127.0.0.1:3000/entrar")
+            .then(({ ok }) => process.exit(ok ? 0 : 1), () => process.exit(1));
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
 volumes:
   postgres-data:

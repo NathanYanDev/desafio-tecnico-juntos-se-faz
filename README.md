@@ -8,15 +8,15 @@ acompanhamento do status, com os dados em banco e as falhas do pagamento tratada
 
 ## Tecnologias
 
-| Parte           | Tecnologias                                               |
-| --------------- | --------------------------------------------------------- |
-| Site            | Next.js 15, React 19, TypeScript, Tailwind CSS 4          |
-| API             | Express 5, TypeScript, Zod, Prisma 7, Pino, Helmet        |
-| Banco de dados  | PostgreSQL 17                                             |
-| Mock do gateway | Express 5, TypeScript                                     |
-| Testes          | Vitest, Supertest, Testing Library, Playwright            |
-| Documentação    | OpenAPI, com Swagger UI                                   |
-| Projeto         | Monorepo com pnpm workspaces, Docker Compose para o banco |
+| Parte           | Tecnologias                                        |
+| --------------- | -------------------------------------------------- |
+| Site            | Next.js 15, React 19, TypeScript, Tailwind CSS 4   |
+| API             | Express 5, TypeScript, Zod, Prisma 7, Pino, Helmet |
+| Banco de dados  | PostgreSQL 17                                      |
+| Mock do gateway | Express 5, TypeScript                              |
+| Testes          | Vitest, Supertest, Testing Library, Playwright     |
+| Documentação    | OpenAPI, com Swagger UI                            |
+| Projeto         | Monorepo com pnpm workspaces, Docker Compose       |
 
 ## Arquitetura
 
@@ -77,6 +77,28 @@ Para testar falhas, defina `MOCK_SCENARIO` no `.env` e reinicie o mock:
 | `error`       | 500 `request_error`       |
 | `unavailable` | 503 `sandbox_unavailable` |
 | `rate_limit`  | 429, sem corpo JSON       |
+
+## Execução com Docker
+
+É o caminho mais curto: só exige Docker com Docker Compose. Não precisa de Node, pnpm nem `.env`.
+
+```bash
+docker compose --profile app up -d --wait --build
+```
+
+Constrói e sobe o site, a API, o PostgreSQL e o mock do gateway, já com as tabelas e os produtos. O
+comando termina quando todos respondem. Depois, abra `http://localhost:3000`. As portas 3000, 4000, 4010 e
+5432 precisam estar livres.
+
+Para testar uma falha do gateway, informe o cenário:
+
+```bash
+MOCK_SCENARIO=timeout docker compose --profile app up -d --wait
+```
+
+Para encerrar, use `docker compose --profile app down`. Os dados continuam no volume; `down -v` apaga tudo.
+
+As próximas seções são para rodar sem containers, com recarga automática do código.
 
 ## Requisitos
 

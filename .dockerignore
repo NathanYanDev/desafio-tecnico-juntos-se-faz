@@ -1,0 +1,13 @@
+# O que é gerado em cada máquina, e o .env, que não pode ir para dentro de uma imagem.
+**/node_modules
+**/.next
+**/src/generated
+**/*.tsbuildinfo
+**/test-results
+**/playwright-report
+**/coverage
+.env
+.env.*
+.git
+docs
+*.md
