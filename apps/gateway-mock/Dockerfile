@@ -6,9 +6,8 @@ WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/gateway-mock/package.json apps/gateway-mock/
-# O pacote da raiz entra por causa do tsx, que executa o TypeScript.
 # Os caches do pnpm são apagados no mesmo passo: em outro, continuariam ocupando a imagem.
-RUN pnpm install --frozen-lockfile --filter loja-produtos-digitais --filter @loja/gateway-mock \
+RUN pnpm install --frozen-lockfile --prod --filter @loja/gateway-mock \
   && rm -rf /root/.cache /root/.local
 # O código vem depois da instalação, para mudá-lo não exigir instalar tudo de novo.
 COPY apps/gateway-mock apps/gateway-mock

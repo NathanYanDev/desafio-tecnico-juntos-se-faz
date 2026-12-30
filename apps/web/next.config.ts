@@ -8,6 +8,8 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // O lint tem comando próprio, `pnpm lint`, com uma configuração só para os três apps.
+  eslint: { ignoreDuringBuilds: true },
   headers() {
     return Promise.resolve([
       {

@@ -27,13 +27,16 @@ async function connectToMock({
  */
 async function connectToFixedResponse(responseBody: string) {
   const requests: string[] = [];
-  const baseUrl = await startServer(async (req, res) => {
+  const baseUrl = await startServer((req, res) => {
     let received = "";
-    for await (const chunk of req) received += chunk;
-    requests.push(received);
-    res
-      .writeHead(200, { "Content-Type": "application/json" })
-      .end(responseBody);
+    req.setEncoding("utf8");
+    req.on("data", (chunk: string) => (received += chunk));
+    req.on("end", () => {
+      requests.push(received);
+      res
+        .writeHead(200, { "Content-Type": "application/json" })
+        .end(responseBody);
+    });
   });
   return {
     gateway: new HttpPaymentGateway({ baseUrl, token, timeoutMs: 2000 }),

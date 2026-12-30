@@ -7,14 +7,13 @@ RUN corepack enable
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
-# Os testes da API usam o mock, então ele consta como dependência no lockfile.
+# Os testes da API usam o mock. Ele não é instalado aqui, mas o pnpm precisa saber que existe.
 COPY apps/gateway-mock/package.json apps/gateway-mock/
 COPY apps/api/package.json apps/api/prisma.config.ts apps/api/
 COPY apps/api/prisma apps/api/prisma
-# O pacote da raiz entra por causa do tsx, que executa o TypeScript. A instalação já gera o cliente
-# Prisma, a partir do schema copiado acima.
+# A instalação já gera o cliente Prisma, a partir do schema copiado acima.
 # Os caches do pnpm são apagados no mesmo passo: em outro, continuariam ocupando a imagem.
-RUN pnpm install --frozen-lockfile --filter loja-produtos-digitais --filter @loja/api \
+RUN pnpm install --frozen-lockfile --prod --filter @loja/api \
   && rm -rf /root/.cache /root/.local
 # O código vem depois da instalação, para mudá-lo não exigir instalar tudo de novo.
 COPY apps/api apps/api

@@ -6,6 +6,7 @@ WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/web/package.json apps/web/
+# O pacote da raiz entra por causa do TypeScript, usado no build.
 # Os caches do pnpm são apagados no mesmo passo: em outro, continuariam ocupando a imagem.
 RUN pnpm install --frozen-lockfile --filter loja-produtos-digitais --filter @loja/web \
   && rm -rf /root/.cache /root/.local
