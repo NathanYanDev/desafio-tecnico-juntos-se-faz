@@ -25,7 +25,11 @@ export default defineConfig([
     files: ["**/*.{ts,tsx}"],
     extends: [tseslint.configs.recommended],
     languageOptions: {
-      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+      parserOptions: {
+        // O neon.ts fica na raiz, fora do tsconfig dos apps.
+        projectService: { allowDefaultProject: ["neon.ts"] },
+        tsconfigRootDir: import.meta.dirname,
+      },
     },
     rules: {
       // Uma promise esquecida esconde o erro dela. Quem não quer esperar escreve `void`.
