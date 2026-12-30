@@ -120,7 +120,10 @@ async function callSimulation(
     if (!(error instanceof PaymentGatewayError)) throw error;
     throw (
       unknownResultError(error) ??
-      new AppError(502, "simulation_failed", "O gateway não aceitou a simulação.")
+      withCause(
+        new AppError(502, "simulation_failed", "O gateway não aceitou a simulação."),
+        error,
+      )
     );
   }
 }
@@ -198,20 +201,35 @@ async function sendToGateway(
 
     const reason = error.httpStatus ? `${error.reason}:${error.httpStatus}` : error.reason;
     if (await failUnconfirmedPayment(prisma, payment.id, reason)) {
-      throw new AppError(502, "payment_failed", "Não foi possível gerar o Pix.");
+      throw withCause(
+        new AppError(502, "payment_failed", "Não foi possível gerar o Pix."),
+        error,
+      );
     }
   }
 }
 
 /** Erro para quando não dá para saber se o gateway atendeu ao pedido. `null` nos demais casos. */
-function unknownResultError({ reason }: PaymentGatewayError): AppError | null {
-  if (reason === "timeout") {
-    return new AppError(504, "gateway_timeout", "O pagamento demorou a responder. Tente de novo.");
+function unknownResultError(error: PaymentGatewayError): AppError | null {
+  if (error.reason === "timeout") {
+    return withCause(
+      new AppError(504, "gateway_timeout", "O pagamento demorou a responder. Tente de novo."),
+      error,
+    );
   }
-  if (reason === "unavailable") {
-    return new AppError(502, "gateway_unavailable", "Pagamento indisponível. Tente de novo.");
+  if (error.reason === "unavailable") {
+    return withCause(
+      new AppError(502, "gateway_unavailable", "Pagamento indisponível. Tente de novo."),
+      error,
+    );
   }
   return null;
+}
+
+/** Guarda a falha do gateway no erro que vai ao cliente. O log tira dela o motivo. */
+function withCause(error: AppError, cause: PaymentGatewayError): AppError {
+  error.cause = cause;
+  return error;
 }
 
 function keyReusedError(): AppError {

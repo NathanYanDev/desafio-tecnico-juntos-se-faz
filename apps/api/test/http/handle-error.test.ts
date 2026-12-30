@@ -1,6 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
+import { PaymentGatewayError } from "../../src/gateway/errors.js";
 import { AppError } from "../../src/http/app-error.js";
 import { handleError } from "../../src/http/handle-error.js";
 import { requestLogger } from "../../src/http/request-logger.js";
@@ -31,6 +32,20 @@ describe("handleError", () => {
       error: { code: "validation_error", message: "Dados inválidos.", details },
     });
     expect(log).not.toHaveProperty("err");
+  });
+
+  it("registra o motivo da falha do gateway, sem mostrá-lo ao cliente", async () => {
+    const error = new AppError(502, "gateway_unavailable", "Pagamento indisponível.");
+    error.cause = new PaymentGatewayError("unavailable", "Gateway respondeu 429", {
+      httpStatus: 429,
+    });
+
+    const { response, log } = await requestFailingWith(error);
+
+    expect(response.body).toEqual({
+      error: { code: "gateway_unavailable", message: "Pagamento indisponível." },
+    });
+    expect(log.err.gateway).toEqual({ reason: "unavailable", httpStatus: 429 });
   });
 
   it("esconde do cliente e do log a mensagem de um erro inesperado", async () => {

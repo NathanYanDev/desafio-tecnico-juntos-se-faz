@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Request } from "express";
 import type { Logger } from "pino";
 import { pinoHttp, type HttpLogger } from "pino-http";
+import { PaymentGatewayError } from "../gateway/errors.js";
 
 /**
  * Registra cada requisição com um ID, devolvido também no header `X-Request-Id`.
@@ -45,6 +46,11 @@ function serializeError(error: unknown) {
   return {
     type: error.name,
     code: (error as { code?: unknown }).code,
+    // Diferencia, por exemplo, uma queda de rede de um 429, que têm a mesma resposta para o cliente.
+    gateway:
+      error.cause instanceof PaymentGatewayError
+        ? { reason: error.cause.reason, httpStatus: error.cause.httpStatus }
+        : undefined,
     // A mensagem também aparece no começo da stack, então só as linhas de chamada são mantidas.
     stack: error.stack?.split("\n").filter((line) => /^\s+at .+:\d+:\d+\)?$/.test(line)).join("\n"),
   };
