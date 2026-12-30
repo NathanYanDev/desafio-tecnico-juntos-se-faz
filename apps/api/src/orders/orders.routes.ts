@@ -14,7 +14,10 @@ const createOrderSchema = z.object({
     .string("Informe o nome")
     .trim()
     .min(1, "Informe o nome")
-    .max(120, "O nome pode ter no máximo 120 caracteres"),
+    .max(120, "O nome pode ter no máximo 120 caracteres")
+    // O PostgreSQL recusa o caractere nulo, e a resposta seria 500. Os demais caracteres de controle
+    // também não fazem parte de um nome.
+    .regex(/^\P{Cc}*$/u, "O nome tem caracteres inválidos"),
   customerEmail: emailSchema,
 });
 

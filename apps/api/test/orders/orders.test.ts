@@ -103,6 +103,7 @@ describe("POST /orders", () => {
     ["productId", "123"],
     ["customerName", "   "],
     ["customerName", "a".repeat(121)],
+    ["customerName", "Ana\u0000Souza"],
     ["customerEmail", "ana"],
   ])("responde 422 para %s inválido", async (field, value) => {
     const body = { productId: randomUUID(), ...customer, [field]: value };
