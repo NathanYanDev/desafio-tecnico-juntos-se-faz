@@ -134,3 +134,103 @@ Não foi validado contra o sandbox oficial.
   com nova tentativa, aprovação e eventos do webhook.
 
 Não foi validado contra o sandbox oficial.
+
+## Fase 4: interface
+
+### Gerado pela IA
+
+- Site em Next.js (`apps/web`): catálogo, produto, cadastro, login, checkout, tela do pedido com Pix e
+  histórico, com testes de componentes e do cliente HTTP.
+- Componente `PaymentStatus` e os testes dele. Estavam previstos para o Nathan e foram delegados à IA.
+- Ajustes no prompt da fase, a pedido do Nathan: telas de login, cadastro e histórico, que faltavam, e o
+  momento em que a `Idempotency-Key` é criada.
+- Duas propostas visuais, com paleta, tipografia e layout, e as capas dos produtos em SVG.
+- Ajustes na API que o site precisava: `slug` dos produtos e configuração do IP do visitante.
+- Seções do README sobre o site e as limitações dele.
+
+### Escrito ou decidido pelo Nathan
+
+- Especificação da fase: telas, estados do pagamento, reuso da chave após timeout, consulta periódica do
+  status, simulador separado e requisitos de acessibilidade.
+- Escolha da direção visual "Estante de capas".
+- Aprovação do plano, inclusive de criar o pedido no checkout e o pagamento só na tela do pedido.
+- O commit de cada bloco.
+
+### Como foi validado
+
+- `pnpm typecheck` e build sem erros, e 412 testes passando: 36 do mock, 249 da API e 127 do site.
+- Fluxos executados pela IA no Chrome, com os serviços reais: compra, gateway desligado no meio do
+  pagamento, webhook de recusa, nova tentativa e pedido de outra conta.
+- Acessibilidade verificada com o axe em 18 telas e estados, em 1100 e 320 px, sem falhas, e uma compra
+  inteira feita só pelo teclado. Não houve teste com leitor de tela nem com celular físico.
+- Erros da própria IA encontrados na validação e corrigidos:
+  - ela presumiu que o Next informaria o IP do visitante, o que permitiria escapar do limite de
+    requisições com um header falso;
+  - o endereço de retorno do login aceitava alguns caminhos que levavam a outro site;
+  - o botão voltar reabria o checkout, e o foco do teclado se perdia ao trocar de página no histórico.
+
+## Fase 5: revisão crítica e teste de ponta a ponta
+
+### Gerado pela IA
+
+- Revisão do projeto, com 10 problemas: 2 de gravidade média e 8 de gravidade baixa.
+- Correção ou registro dos 10. Pelo menos dois estavam previstos para o Nathan e foram delegados à IA.
+  As principais mudanças:
+  - limite próprio para login e cadastro, e tempo de resposta parecido para e-mail com e sem conta;
+  - uma falha ao consultar a sessão não manda mais a pessoa para o login;
+  - repetir a chave funciona também com o ID do pedido em maiúsculas;
+  - o log informa o motivo da falha do gateway;
+  - headers de segurança no site.
+- Teste de ponta a ponta com Playwright: compra aprovada e recusa seguida de nova tentativa.
+- Arquitetura, fluxo de pagamento e exemplos da API no README.
+
+### Escrito ou decidido pelo Nathan
+
+- Critérios da revisão: pesos por área, o que procurar e a exigência de separar o que foi confirmado do
+  que era suspeita.
+- Decisão de tratar os 10 itens e de incluir o Playwright.
+- Os commits. Um deles foi refeito porque estava sem os arquivos de teste.
+
+### Como foi validado
+
+- Os 10 problemas foram confirmados antes da correção, e os casos da revisão foram repetidos depois.
+- `pnpm typecheck` sem erros e 423 testes passando: 36 do mock, 255 da API e 132 do site, além dos 2 de
+  ponta a ponta.
+- Em cópias temporárias, o código foi quebrado de propósito (sem a proteção contra corrida, sem marcar o
+  pedido como pago e sem chave nova após a recusa). Os testes correspondentes falharam, como esperado.
+- Um item não mudou o código: encerrar o pagamento quando o gateway responde dados inesperados. O risco
+  foi registrado no README.
+- Os headers do site foram conferidos com `curl`, sem teste automatizado.
+
+## Fase 6: documentação e execução
+
+### Gerado pela IA
+
+- Dockerfiles e Compose com o site, a API, o banco e o mock.
+- Configuração do ESLint e do GitHub Actions.
+- Exemplos de sucesso e erro no OpenAPI, com testes que os comparam com as respostas da API.
+- Coleção Bruno, com 20 chamadas na ordem de uso.
+- Instruções do README e a lista de perguntas que orientou a seção "Decisões técnicas".
+- Revisão do texto dessa seção, comparando-o com o código.
+- Este registro das fases 4, 5 e 6, a pedido do Nathan, a partir do histórico das conversas e do Git.
+
+### Escrito ou decidido pelo Nathan
+
+- Especificação da fase: serviços do Compose, etapas do CI, conteúdo do README e a regra de não afirmar
+  que algo funciona sem ter executado.
+- Texto da seção "Decisões técnicas" do README.
+- Aprovação das dependências do lint e da ordem dos blocos.
+- O commit de cada bloco.
+
+### Como foi validado
+
+- `pnpm typecheck` e `pnpm lint` sem erros, e 426 testes passando: 36 do mock, 258 da API e 132 do site,
+  além dos 2 de ponta a ponta.
+- README seguido pela IA em clones limpos, com Docker e sem Docker nos apps.
+- Coleção Bruno executada pela linha de comando. Com um segredo errado, a chamada do webhook e as que
+  dependem dela falharam, como esperado. A coleção não foi aberta no aplicativo.
+- Página `/docs` aberta em um navegador, com os exemplos visíveis.
+- As etapas do CI foram executadas localmente, em cópias limpas. Até este registro, nenhuma execução
+  havia terminado no GitHub: as tentativas ficaram na fila.
+
+A integração continua sem validação contra o sandbox oficial.
