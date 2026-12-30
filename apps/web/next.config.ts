@@ -8,6 +8,20 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  headers() {
+    return Promise.resolve([
+      {
+        // Menos /api: ali o Helmet da API já envia os seus, e os valores se misturariam.
+        source: "/((?!api/).*)",
+        headers: [
+          // Impede que outro site mostre a loja em um frame e engane quem clica.
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ]);
+  },
   // O navegador fala só com o domínio do site, para o cookie de sessão ser da mesma origem.
   rewrites() {
     const apiUrl = process.env.API_URL;
