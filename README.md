@@ -9,6 +9,7 @@ Júnior da Juntos se Faz.
 
 | Pasta               | Conteúdo                                |
 | ------------------- | --------------------------------------- |
+| `apps/web`          | Site da loja                            |
 | `apps/api`          | API da loja                             |
 | `apps/gateway-mock` | Simulação local do gateway de pagamento |
 
@@ -76,9 +77,36 @@ do banco precisa terminar em `_test`.
 pnpm dev
 ```
 
-Sobe a API em `http://localhost:4000` e o mock do gateway em `http://localhost:4010`. Para conferir a
-API, acesse `http://localhost:4000/health`. A documentação interativa fica em
-`http://localhost:4000/docs`.
+Sobe os três serviços:
+
+| Serviço         | Endereço                                               |
+| --------------- | ------------------------------------------------------ |
+| Site            | `http://localhost:3000`                                |
+| API             | `http://localhost:4000`, com a documentação em `/docs` |
+| Mock do gateway | `http://localhost:4010/gateway/api/v1`                 |
+
+Para comprar, escolha um material, crie uma conta e gere o Pix. Na tela do pedido, o painel "Simulador
+sandbox" faz o papel do banco: aprova, recusa, expira ou cancela o pagamento.
+
+## Site
+
+| Tela                    | O que faz                                                               |
+| ----------------------- | ----------------------------------------------------------------------- |
+| `/`                     | Catálogo                                                                |
+| `/produtos/[id]`        | Detalhes de um material                                                 |
+| `/entrar`, `/cadastro`  | Login e cadastro. Depois, voltam à tela de origem                       |
+| `/checkout/[productId]` | Pede nome e e-mail e cria o pedido. Exige login                         |
+| `/pedidos/[id]`         | Gera o Pix, acompanha o pagamento e permite nova tentativa. Exige login |
+| `/pedidos`              | Histórico, com filtro por status e paginação. Exige login               |
+
+- **Comunicação com a API:** o navegador chama `/api/*` no endereço do próprio site, e o Next encaminha
+  para a API. Assim o cookie de sessão é da mesma origem. O catálogo e os detalhes são montados no
+  servidor, que chama a API direto.
+- **Tentativas de pagamento:** a `Idempotency-Key` é guardada no navegador antes da chamada e repetida
+  até a tentativa terminar. Recarregar a página ou tentar de novo após uma falha retoma o mesmo
+  pagamento.
+- **Status:** enquanto o pagamento está pendente, a tela consulta a API a cada 3 segundos.
+- **Simulador:** só aparece com `PAYMENT_SANDBOX_CONTROLS=true`, a mesma variável que liga a rota na API.
 
 ## Rotas da API
 
@@ -185,6 +213,13 @@ Banco de dados, com `pnpm --filter @loja/api <comando>`:
 | `db:seed`    | Cadastra ou atualiza os produtos de demonstração       |
 | `db:migrate` | Cria e aplica uma migration depois de alterar o schema |
 
+Site, com `pnpm --filter @loja/web <comando>`:
+
+| Comando | O que faz                                                  |
+| ------- | ---------------------------------------------------------- |
+| `build` | Gera a versão de produção. Usa a `API_URL` do `.env`       |
+| `start` | Serve a versão gerada. A API e o mock precisam estar no ar |
+
 ## Limitações conhecidas
 
 - **Sandbox oficial:** a integração só foi testada com o mock.
@@ -193,6 +228,13 @@ Banco de dados, com `pnpm --filter @loja/api <comando>`:
   lá. A loja guarda só uma.
 - **Pagamento sem confirmação:** se o gateway falhar na criação e a `Idempotency-Key` se perder, o
   pagamento continua pendente e impede novas tentativas no pedido. Não há rotina que o encerre.
+- **Pix em outro navegador:** a chave fica no navegador que iniciou o pagamento. Se a criação falhar, só
+  ele consegue retomá-la.
+- **Pedido repetido:** a criação do pedido não tem chave de idempotência. Se a conexão cair logo após o
+  envio e a pessoa tentar de novo, podem ficar dois pedidos sem pagamento.
+- **Site fora de HTTPS:** o navegador só cria a chave em HTTPS ou em `localhost`. Abrir o site local pelo
+  IP da máquina, em um celular, não permite gerar o Pix.
+- **API fora do ar:** sem resposta sobre a sessão, o site trata a pessoa como não logada.
 - **Sem conciliação:** a consulta do gateway responde sempre `pending`. Se um evento do webhook se
   perder, a loja não tem como descobrir o status real.
 - **Sem expiração automática:** `expired` só chega pela simulação ou pelo webhook.
