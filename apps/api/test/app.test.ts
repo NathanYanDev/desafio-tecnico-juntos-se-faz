@@ -46,6 +46,21 @@ describe("proteções HTTP", () => {
   });
 });
 
+describe("limite de login e cadastro", () => {
+  it("soma as duas rotas e não afeta as demais", async () => {
+    const app = createTestApp({ authRequestsPerMinute: 2 });
+    // Sem corpo, a validação recusa antes de chegar ao banco.
+    await request(app).post("/auth/login").expect(422);
+    await request(app).post("/auth/register").expect(422);
+
+    const response = await request(app).post("/auth/login");
+
+    expect(response.status).toBe(429);
+    expect(response.body.error.code).toBe("too_many_requests");
+    await request(app).get("/auth/me").expect(401);
+  });
+});
+
 describe("limite por IP atrás de um proxy", () => {
   // O proxy acrescenta o IP de quem o chamou no fim da lista.
   const getFrom = (app: Express, forwardedFor: string) =>

@@ -29,8 +29,10 @@ export interface AppOptions {
   paymentSandboxControls?: boolean;
   /** Quantos proxies ficam entre o visitante e a API. Zero ignora o `X-Forwarded-For`. */
   trustProxyHops?: number;
-  /** Limite por IP. */
+  /** Limite por IP, somando todas as rotas. */
   requestsPerMinute?: number;
+  /** Limite por IP para login e cadastro somados. Mais baixo, para dificultar a descoberta de senhas. */
+  authRequestsPerMinute?: number;
 }
 
 /** Cria a API sem abrir porta, para os testes e o deploy decidirem como servi-la. */
@@ -42,7 +44,8 @@ export function createApp({
   paymentWebhookSecret,
   paymentSandboxControls = false,
   trustProxyHops = 0,
-  requestsPerMinute = 120,
+  requestsPerMinute = 600,
+  authRequestsPerMinute = 20,
 }: AppOptions): Express {
   const app = express();
 
@@ -60,17 +63,8 @@ export function createApp({
     res.json({ status: "ok" });
   });
 
-  app.use(
-    rateLimit({
-      windowMs: 60_000,
-      limit: requestsPerMinute,
-      standardHeaders: "draft-8",
-      legacyHeaders: false,
-      handler: (_req, _res, next) => {
-        next(new AppError(429, "too_many_requests", "Muitas requisições. Aguarde um minuto."));
-      },
-    }),
-  );
+  app.use(limitPerMinute(requestsPerMinute));
+  app.use(["/auth/login", "/auth/register"], limitPerMinute(authRequestsPerMinute));
   // Antes do express.json: a assinatura é conferida sobre o corpo original.
   app.use("/webhooks", createWebhookRouter(prisma, paymentWebhookSecret));
   app.use(express.json({ limit: "10kb" }));
@@ -96,4 +90,17 @@ export function createApp({
   app.use(handleError);
 
   return app;
+}
+
+/** Limita as requisições por IP. Cada chamada cria uma contagem separada. */
+function limitPerMinute(limit: number) {
+  return rateLimit({
+    windowMs: 60_000,
+    limit,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (_req, _res, next) => {
+      next(new AppError(429, "too_many_requests", "Muitas requisições. Aguarde um minuto."));
+    },
+  });
 }

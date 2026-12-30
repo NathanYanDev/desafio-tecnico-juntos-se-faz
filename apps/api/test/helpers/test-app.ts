@@ -30,6 +30,8 @@ export function createTestApp(options: Partial<AppOptions> = {}) {
     gateway: offlineGateway,
     paymentWebhookSecret: webhookSecret,
     logger: pino({ level: "silent" }),
+    // Os testes cadastram muitas pessoas a partir do mesmo IP.
+    authRequestsPerMinute: 1000,
     ...options,
   });
 }
