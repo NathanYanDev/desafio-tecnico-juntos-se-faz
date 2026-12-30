@@ -8,7 +8,7 @@ import {
   findSessionUser,
   findUserByEmail,
 } from "./auth.repository.js";
-import { hashPassword, verifyPassword } from "./password.js";
+import { hashPassword, unmatchableHash, verifyPassword } from "./password.js";
 
 /** Duração da sessão: 7 dias. */
 export const sessionDurationMs = 7 * 24 * 60 * 60 * 1000;
@@ -54,7 +54,9 @@ export async function checkCredentials(
   password: string,
 ): Promise<PublicUser> {
   const user = await findUserByEmail(prisma, email);
-  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+  // A senha é conferida mesmo sem usuário: uma resposta mais rápida revelaria que o e-mail não existe.
+  const passwordMatches = await verifyPassword(password, user?.passwordHash ?? unmatchableHash);
+  if (!user || !passwordMatches) {
     throw new AppError(401, "invalid_credentials", "E-mail ou senha incorretos.");
   }
   return { id: user.id, email: user.email };

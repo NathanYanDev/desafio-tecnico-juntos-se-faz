@@ -4,6 +4,9 @@ import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 const options = { N: 2 ** 14, r: 8, p: 5 };
 const keyLength = 32;
 
+/** Hash que nenhuma senha conhecida produz, para conferir quando o usuário não existe. */
+export const unmatchableHash = `${"00".repeat(16)}:${"00".repeat(keyLength)}`;
+
 function deriveKey(password: string, salt: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     scrypt(password, salt, keyLength, options, (error, key) => {
