@@ -6,6 +6,15 @@ Júnior da Juntos se Faz.
 O objetivo é mostrar o caminho completo de uma compra: catálogo, cadastro, pedido, pagamento e
 acompanhamento do status, com os dados em banco e as falhas do pagamento tratadas.
 
+## Demonstração
+
+- **Site:** https://estante-loja.vercel.app
+- **API:** https://estante-api.vercel.app/health
+- **Documentação da API:** https://estante-api.vercel.app/docs
+
+Crie uma conta com qualquer e-mail, inclusive inventado, e use o painel "Simulador sandbox" para aprovar ou
+recusar o Pix. Os detalhes estão em [Deploy](#deploy).
+
 ## Tecnologias
 
 | Parte           | Tecnologias                                        |
@@ -197,6 +206,19 @@ são as mesmas. Para usar outro servidor PostgreSQL, defina `E2E_DATABASE_URL`.
 
 A cada push na `main` e em pull requests, o GitHub Actions roda lint, typecheck, testes com PostgreSQL,
 build do site e o teste de ponta a ponta. A configuração fica em `.github/workflows/ci.yml`.
+
+### Deploy
+
+O site, a API e o mock são três projetos na Vercel, na região de São Paulo, com PostgreSQL no Neon. Cada app
+tem o seu `vercel.json`, e o `index.ts` da API e do mock existe só para a Vercel achar a entrada.
+
+- **Variáveis:** as mesmas do `.env.example`, com token e segredo próprios. `PAYMENT_SANDBOX_CONTROLS` precisa
+  estar na API e no site.
+- **Banco:** a API usa a conexão com pooler. As migrations usam a conexão direta e são aplicadas à mão, com
+  `db:deploy`.
+- **`TRUST_PROXY_HOPS=1`:** a Vercel informa o IP do visitante e ignora o que ele escrever no header.
+- **Primeiro acesso:** depois de um tempo sem uso, o banco e as funções são suspensos e demoram um pouco mais
+  para responder.
 
 ## Site
 
@@ -477,7 +499,8 @@ Site, com `pnpm --filter @loja/web <comando>`:
   repetisse.
 - **Limite de requisições compartilhado:** a API aceita 600 requisições por minuto por IP, e 20 somando
   login e cadastro. Sem um proxy confiável configurado em `TRUST_PROXY_HOPS`, todos os visitantes do site
-  chegam com o mesmo IP e dividem esses limites. A contagem fica na memória de cada instância da API.
+  chegam com o mesmo IP e dividem esses limites. A contagem fica na memória de cada instância da API: no
+  deploy, com várias instâncias, o limite real pode ser maior.
 - **Sem conciliação:** a consulta do gateway responde sempre `pending`. Se um evento do webhook se
   perder, a loja não tem como descobrir o status real.
 - **Sem expiração automática:** `expired` só chega pela simulação ou pelo webhook.
