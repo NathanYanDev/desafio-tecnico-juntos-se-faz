@@ -1,0 +1,36 @@
+meta {
+  name: Criar pedido
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/orders
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "productId": "{{productId}}",
+    "customerName": "Ana Souza",
+    "customerEmail": "ana@example.com",
+    "priceCents": 1
+  }
+}
+
+script:post-response {
+  bru.setVar("orderId", res.getBody().id);
+}
+
+tests {
+  test("o pedido usa o preço do banco", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().status).to.equal("pending_payment");
+    expect(res.getBody().amountCents).to.equal(bru.getVar("priceCents"));
+  });
+}
+
+docs {
+  O preço vem do banco. O `priceCents` enviado aqui é ignorado de propósito.
+}

@@ -15,7 +15,7 @@ acompanhamento do status, com os dados em banco e as falhas do pagamento tratada
 | Banco de dados  | PostgreSQL 17                                      |
 | Mock do gateway | Express 5, TypeScript                              |
 | Testes          | Vitest, Supertest, Testing Library, Playwright     |
-| Documentação    | OpenAPI, com Swagger UI                            |
+| Documentação    | OpenAPI, com Swagger UI, e coleção Bruno           |
 | Projeto         | Monorepo com pnpm workspaces, Docker Compose       |
 
 ## Arquitetura
@@ -328,6 +328,24 @@ curl -b cookies.txt http://localhost:4000/sandbox/payments/<ID do pagamento>/sim
 ```
 
 Depois disso, `GET /orders/<ID do pedido>` mostra o pedido como `paid`.
+
+### Coleção Bruno
+
+A pasta `docs/bruno` tem as mesmas chamadas prontas para o [Bruno](https://www.usebruno.com), na ordem de
+uso: do cadastro ao pagamento, com uma recusa, nova tentativa e aprovação por webhook. IDs, chaves e a
+assinatura do webhook são preenchidos sozinhos, e cada chamada confere a resposta.
+
+- **No aplicativo:** abra a pasta `docs/bruno` como coleção, escolha o ambiente `local` e execute as
+  chamadas na ordem, ou a coleção inteira.
+- **No terminal,** com a loja no ar:
+
+  ```bash
+  cd docs/bruno
+  npx @usebruno/cli run --env local
+  ```
+
+O ambiente `local` usa os valores do `.env.example`. Se mudar `PAYMENT_WEBHOOK_SECRET`, mude também o
+`webhookSecret` do ambiente.
 
 ### Criação do pagamento
 

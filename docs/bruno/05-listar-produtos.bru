@@ -1,0 +1,33 @@
+meta {
+  name: Listar produtos
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/products?page=1&pageSize=12
+  body: none
+  auth: none
+}
+
+params:query {
+  page: 1
+  pageSize: 12
+}
+
+script:post-response {
+  const [product] = res.getBody().items;
+  bru.setVar("productId", product.id);
+  bru.setVar("priceCents", product.priceCents);
+}
+
+tests {
+  test("há produtos cadastrados", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().items).to.not.be.empty;
+  });
+}
+
+docs {
+  Lista os produtos ativos. O primeiro é usado nos próximos passos.
+}

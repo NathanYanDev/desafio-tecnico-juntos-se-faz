@@ -1,0 +1,21 @@
+meta {
+  name: Sair
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/auth/logout
+  body: none
+  auth: none
+}
+
+tests {
+  test("a sessão é encerrada", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Encerra a sessão.
+}

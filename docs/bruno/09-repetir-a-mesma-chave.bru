@@ -1,0 +1,26 @@
+meta {
+  name: Repetir a mesma chave
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderId}}/payments
+  body: none
+  auth: none
+}
+
+headers {
+  Idempotency-Key: {{idempotencyKey}}
+}
+
+tests {
+  test("devolve o mesmo pagamento", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().id).to.equal(bru.getVar("paymentId"));
+  });
+}
+
+docs {
+  Repete a `Idempotency-Key` do passo anterior e recebe o mesmo pagamento.
+}

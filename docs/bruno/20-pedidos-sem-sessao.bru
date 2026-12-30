@@ -1,0 +1,22 @@
+meta {
+  name: Pedidos sem sessão
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{baseUrl}}/orders
+  body: none
+  auth: none
+}
+
+tests {
+  test("exige login", function () {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getBody().error.code).to.equal("unauthenticated");
+  });
+}
+
+docs {
+  Sem sessão, a API responde 401.
+}

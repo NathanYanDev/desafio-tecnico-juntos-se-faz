@@ -1,0 +1,33 @@
+meta {
+  name: Outra chave com Pix pendente
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderId}}/payments
+  body: none
+  auth: none
+}
+
+headers {
+  Idempotency-Key: {{idempotencyKey}}
+}
+
+script:pre-request {
+  const { v4: uuid } = require("uuid");
+
+  bru.setVar("idempotencyKey", uuid());
+}
+
+tests {
+  test("recusa e informa o pagamento pendente", function () {
+    expect(res.getStatus()).to.equal(409);
+    expect(res.getBody().error.code).to.equal("payment_pending");
+    expect(res.getBody().error.paymentId).to.equal(bru.getVar("paymentId"));
+  });
+}
+
+docs {
+  Só pode haver um pagamento pendente por pedido. O erro informa qual é.
+}

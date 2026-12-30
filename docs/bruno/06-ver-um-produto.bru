@@ -1,0 +1,22 @@
+meta {
+  name: Ver um produto
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/products/{{productId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("mostra o produto escolhido", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().id).to.equal(bru.getVar("productId"));
+  });
+}
+
+docs {
+  Mostra um produto ativo.
+}

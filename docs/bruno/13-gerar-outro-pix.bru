@@ -1,0 +1,39 @@
+meta {
+  name: Gerar outro Pix
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderId}}/payments
+  body: none
+  auth: none
+}
+
+headers {
+  Idempotency-Key: {{idempotencyKey}}
+}
+
+script:pre-request {
+  const { v4: uuid } = require("uuid");
+
+  bru.setVar("idempotencyKey", uuid());
+}
+
+script:post-response {
+  const { id, pixCode } = res.getBody();
+  bru.setVar("paymentId", id);
+  // O mock monta o código Pix com o ID do gateway, que o webhook usa para achar o pagamento.
+  bru.setVar("gatewayPaymentId", pixCode.replace("SIMULATED_PIX_NOT_PAYABLE_", ""));
+}
+
+tests {
+  test("cria outro pagamento", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().status).to.equal("pending");
+  });
+}
+
+docs {
+  Depois de uma recusa, o mesmo pedido aceita uma nova tentativa.
+}

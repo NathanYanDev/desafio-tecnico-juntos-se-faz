@@ -1,0 +1,43 @@
+meta {
+  name: Webhook aprovando o pagamento
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/webhooks/payments
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "gatewayPaymentId": "{{gatewayPaymentId}}",
+    "status": "approved"
+  }
+}
+
+script:pre-request {
+  const CryptoJS = require("crypto-js");
+
+  // A assinatura é calculada sobre o texto exato do corpo, por isso ele é montado e enviado como texto.
+  const event = { gatewayPaymentId: bru.getVar("gatewayPaymentId"), status: "approved" };
+  const body = JSON.stringify(event);
+  const signature = CryptoJS.HmacSHA256(body, bru.getEnvVar("webhookSecret")).toString();
+
+  req.setBody(body);
+  req.setHeader("X-Webhook-Signature", signature);
+}
+
+tests {
+  test("o evento é aceito", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().received).to.equal(true);
+  });
+}
+
+docs {
+  O formato e a assinatura são deste projeto, porque o gateway não documenta eventos.
+
+  O `webhookSecret` do ambiente precisa ser igual ao `PAYMENT_WEBHOOK_SECRET` da API.
+}

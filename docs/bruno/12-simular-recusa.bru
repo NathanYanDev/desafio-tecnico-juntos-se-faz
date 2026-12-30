@@ -1,0 +1,28 @@
+meta {
+  name: Simular recusa
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/sandbox/payments/{{paymentId}}/simulate
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "action": "decline"
+  }
+}
+
+tests {
+  test("o pagamento é recusado", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("declined");
+  });
+}
+
+docs {
+  Exige `PAYMENT_SANDBOX_CONTROLS=true`. Aceita `approve`, `decline`, `cancel` e `expire`.
+}

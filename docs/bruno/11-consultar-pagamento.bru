@@ -1,0 +1,22 @@
+meta {
+  name: Consultar pagamento
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/payments/{{paymentId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("o pagamento continua pendente", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().status).to.equal("pending");
+  });
+}
+
+docs {
+  Lê o pagamento do banco da loja.
+}

@@ -1,0 +1,29 @@
+meta {
+  name: Listar pedidos pagos
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/orders?status=paid&page=1&pageSize=12
+  body: none
+  auth: none
+}
+
+params:query {
+  status: paid
+  page: 1
+  pageSize: 12
+}
+
+tests {
+  test("o histórico traz o pedido", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().total).to.equal(1);
+    expect(res.getBody().items[0].id).to.equal(bru.getVar("orderId"));
+  });
+}
+
+docs {
+  Histórico do usuário, com filtro por status e paginação.
+}

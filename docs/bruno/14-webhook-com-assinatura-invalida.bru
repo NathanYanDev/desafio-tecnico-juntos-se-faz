@@ -1,0 +1,33 @@
+meta {
+  name: Webhook com assinatura inválida
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/webhooks/payments
+  body: json
+  auth: none
+}
+
+headers {
+  X-Webhook-Signature: assinatura-errada
+}
+
+body:json {
+  {
+    "gatewayPaymentId": "{{gatewayPaymentId}}",
+    "status": "approved"
+  }
+}
+
+tests {
+  test("o evento é recusado", function () {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getBody().error.code).to.equal("invalid_signature");
+  });
+}
+
+docs {
+  Um evento sem a assinatura certa não altera nada.
+}

@@ -1,0 +1,32 @@
+meta {
+  name: Pagar pedido já pago
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderId}}/payments
+  body: none
+  auth: none
+}
+
+headers {
+  Idempotency-Key: {{idempotencyKey}}
+}
+
+script:pre-request {
+  const { v4: uuid } = require("uuid");
+
+  bru.setVar("idempotencyKey", uuid());
+}
+
+tests {
+  test("o pagamento é recusado", function () {
+    expect(res.getStatus()).to.equal(409);
+    expect(res.getBody().error.code).to.equal("order_not_payable");
+  });
+}
+
+docs {
+  Um pedido pago não aceita outro pagamento.
+}

@@ -1,0 +1,40 @@
+meta {
+  name: Gerar Pix
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/orders/{{orderId}}/payments
+  body: none
+  auth: none
+}
+
+headers {
+  Idempotency-Key: {{idempotencyKey}}
+}
+
+script:pre-request {
+  const { v4: uuid } = require("uuid");
+
+  bru.setVar("idempotencyKey", uuid());
+}
+
+script:post-response {
+  const { id, pixCode } = res.getBody();
+  bru.setVar("paymentId", id);
+  // O mock monta o código Pix com o ID do gateway, que o webhook usa para achar o pagamento.
+  bru.setVar("gatewayPaymentId", pixCode.replace("SIMULATED_PIX_NOT_PAYABLE_", ""));
+}
+
+tests {
+  test("o pagamento nasce pendente", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().status).to.equal("pending");
+    expect(res.getBody().amountCents).to.equal(bru.getVar("priceCents"));
+  });
+}
+
+docs {
+  Cria o pagamento. Cada envio usa uma `Idempotency-Key` nova.
+}
