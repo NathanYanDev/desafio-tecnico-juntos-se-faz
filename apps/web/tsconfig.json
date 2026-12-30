@@ -30,6 +30,7 @@
     ".next/types/**/*.ts",
     "src",
     "test",
+    "e2e",
     "*.ts",
     "*.mjs"
   ],

@@ -14,7 +14,7 @@ acompanhamento do status, com os dados em banco e as falhas do pagamento tratada
 | API             | Express 5, TypeScript, Zod, Prisma 7, Pino, Helmet        |
 | Banco de dados  | PostgreSQL 17                                             |
 | Mock do gateway | Express 5, TypeScript                                     |
-| Testes          | Vitest, Supertest, Testing Library                        |
+| Testes          | Vitest, Supertest, Testing Library, Playwright            |
 | Documentação    | OpenAPI, com Swagger UI                                   |
 | Projeto         | Monorepo com pnpm workspaces, Docker Compose para o banco |
 
@@ -157,6 +157,17 @@ Para rodar os de um só app, use `pnpm --filter @loja/api test`, `@loja/web` ou 
 Os testes da API usam PostgreSQL real, em um banco próprio, `loja_test`, criado e recriado
 automaticamente. Para usar outro servidor, defina `TEST_DATABASE_URL` no ambiente; o nome do banco
 precisa terminar em `_test`.
+
+O teste de ponta a ponta faz uma compra no navegador, com os três serviços no ar. Um cenário aprova o
+pagamento, e o outro recusa e tenta de novo:
+
+```bash
+pnpm --filter @loja/web exec playwright install chromium   # só na primeira vez
+pnpm test:e2e
+```
+
+Ele sobe os serviços sozinho, com o banco próprio `loja_e2e`. Encerre o `pnpm dev` antes, porque as portas
+são as mesmas. Para usar outro servidor PostgreSQL, defina `E2E_DATABASE_URL`.
 
 ## Site
 
@@ -380,6 +391,7 @@ Cada resposta traz um `X-Request-Id`, que também aparece no log da requisição
 | ---------------- | ------------------------------------------- |
 | `pnpm dev`       | Sobe os serviços em modo de desenvolvimento |
 | `pnpm test`      | Roda os testes de todos os apps             |
+| `pnpm test:e2e`  | Roda o teste de ponta a ponta no navegador  |
 | `pnpm typecheck` | Verifica os tipos de todos os apps          |
 
 Banco de dados, com `pnpm --filter @loja/api <comando>`:

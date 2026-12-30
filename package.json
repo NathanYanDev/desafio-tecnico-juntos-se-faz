@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "pnpm --recursive --parallel --if-present run dev",
     "test": "pnpm --recursive run test",
+    "test:e2e": "pnpm --filter @loja/web test:e2e",
     "typecheck": "pnpm --recursive run typecheck"
   },
   "devDependencies": {
