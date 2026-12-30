@@ -16,7 +16,7 @@ acompanhamento do status, com os dados em banco e as falhas do pagamento tratada
 | Mock do gateway | Express 5, TypeScript                              |
 | Testes          | Vitest, Supertest, Testing Library, Playwright     |
 | Documentação    | OpenAPI, com Swagger UI, e coleção Bruno           |
-| Projeto         | Monorepo com pnpm workspaces, Docker Compose       |
+| Projeto         | pnpm workspaces, Docker Compose, GitHub Actions    |
 
 ## Arquitetura
 
@@ -41,8 +41,9 @@ entrada; serviço, com as regras; e repositório, com o acesso ao banco. O gatew
 
 ## Pagamento simulado
 
-Nenhum pagamento é real. O acesso ao sandbox oficial exigia pagamento, por isso optei por uma
-simulação. O projeto utiliza um mock baseado na [documentação pública do gateway](https://www.juntosefaz.com.br/gateway/docs).
+Nenhum pagamento é real. O acesso ao sandbox solicitou pagamento e o edital permite simulação, então o
+projeto usa um mock baseado na
+[documentação pública do gateway](https://www.juntosefaz.com.br/gateway/docs).
 
 Limitação: a integração não foi testada contra o sandbox oficial.
 
@@ -172,6 +173,7 @@ Com o PostgreSQL no ar:
 ```bash
 pnpm test
 pnpm typecheck
+pnpm lint
 ```
 
 Para rodar os de um só app, use `pnpm --filter @loja/api test`, `@loja/web` ou `@loja/gateway-mock`.
@@ -484,9 +486,37 @@ Site, com `pnpm --filter @loja/web <comando>`:
 - **Assinatura sem data:** um evento antigo do webhook pode ser reenviado. Ele não muda um pagamento já
   encerrado.
 
+## Decisões técnicas
+
+- Por que uma API em Express separada, e não as rotas de API do Next?
+
+Colocar toda a regra de pagamento e banco de dados na camada do Next deixaria o projeto misturado e mais dificil de organizar, além de não ser uma prática recomendada de código limpo e SOLID. Essa separação ajuda futuramente, quando for necessário realizar manutenções no código ou aprimoramentos.
+Único downside é que agora são dois servidores, além de dar mais trabalho para codificar, tem o trabalho extra para configurar os servidores da API e do frontend.
+
+- Por que sessão em cookie `httpOnly` guardada no banco, e não um token JWT no navegador?
+
+Guardar token no localStorage facilita o roubo caso exista alguma falha de XSS na página. Além disso, com JWT é difícil invalidar a sessão na hora se o usuário sair ou precisar ser desconectado. Para isso, geramos um token aleatório, enviamos esse token em um cookie `httpOnly` e salvamos o hash dele no banco. O `httpOnly` não impede um ataque XSS, mas impede que ele leia e roube o cookie. E guardar o hash protege as sessões ativas, caso o banco vaze.
+
+- Por que o preço fica em centavos e é copiado para o pedido?
+
+Usar números com vírgula, ou ponto flutuante, da erro de conta no computador, e se não fosse copiado para o pedido, uma alteração em um valor hoje alteraria também o valor de pedidos antigos. A solução pensada para isso foi os preços em centavos, e no momento da compra o valor atual do produto é copiado direto para o pedido. O downside dessa implementação é que o preço fica duplicado no banco (catálogo e pedido) e precisa ser dividido por 100 na hora de exibir no site e quando a API envia o valor para o gateway.
+
+- Por que gravar o pagamento antes de chamar o gateway?
+
+Se eu chamar o gateway primeiro e o servidor cair ou perder conexão antes de salvar no banco, a cobrança pode ter sido criada lá fora sem nenhum registro no meu sistema. A escolha pra isso é salvar o pagamento no banco como pendente antes de chamar o gateway. Quando o gateway responde com sucesso, eu salvo o código Pix (e o ID do gateway) nesse registro e ele continua pendente. O status só muda de fato depois, com a simulação ou o webhook.
+
+- Por que um timeout não é tratado como recusa?
+
+Quando dá timeout, a loja não sabe se o gateway chegou a criar a cobrança ou não — e também não recebe o ID do gateway (então um webhook nem conseguiria achar esse pagamento aqui). Marcar como recusado de cara descartaria a tentativa e faria o cliente criar outro pagamento do zero. Para resolver esse problema, mantemos o pagamento como pendente para que uma nova tentativa seja realizada com a mesma `Idempotency-Key`. Isso não zera o risco de gerar uma segunda cobrança no gateway caso a primeira tenha passado lá, mas evita multiplicar registros de pagamento na loja.
+
+- Por que o gateway fica atrás de uma interface?
+
+Se eu usar o código de um gateway específico direto nas minhas rotas, fica muito difícil trocar de gateway depois ou testar sem fazer cobrança real. Pra isso, eu criei a interface que serve como um molde, e codifiquei o gateway para implementar as funções necessárias dessa interface.
+
+- O que você faria diferente com mais tempo?
+  - Implementaria Redis para as sessões: Para não precisar bater no Postgres toda hora só para checar se o usuário está logado.
+  - Deixaria os testes mais rápidos: Com uma organização dos testes para eles rodarem em paralelo sem um atrapalhar os dados do outro no Postgres.
+
 ## Uso de IA
 
-<!-- TODO(nathan): resumir ferramentas e etapas, o que foi feito com IA e para quê, e como o código foi
-revisado, validado e testado. O edital pede isso no próprio README. -->
-
-O registro de cada fase está em [docs/uso-de-ia.md](docs/uso-de-ia.md).
+O registro de uso está em [docs/uso-de-ia.md](docs/uso-de-ia.md).
