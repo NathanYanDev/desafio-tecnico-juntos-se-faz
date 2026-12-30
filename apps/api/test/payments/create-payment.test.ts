@@ -98,6 +98,19 @@ describe("idempotência", () => {
     expect(mock.requests).toBe(1);
   });
 
+  it("não diferencia maiúsculas no ID do pedido nem na chave", async () => {
+    const { gateway } = await startGatewayMock();
+    const { ana, orderId } = await setup(gateway);
+    const key = randomUUID();
+
+    const first = await pay(ana, orderId.toUpperCase(), key.toUpperCase());
+    const second = await pay(ana, orderId.toUpperCase(), key);
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(200);
+    expect(second.body).toEqual(first.body);
+  });
+
   it("devolve o pagamento aprovado ao repetir a chave de um pedido já pago", async () => {
     const { gateway } = await startGatewayMock();
     const { ana, orderId } = await setup(gateway);
@@ -266,6 +279,25 @@ describe("falhas do gateway", () => {
     await expect(prisma.payment.findFirstOrThrow()).resolves.toMatchObject({
       status: "failed",
       failureReason: "invalid_response:201",
+    });
+  });
+
+  it("não confirma um pagamento que outra requisição com a mesma chave já encerrou", async () => {
+    const { ana, orderId } = await setup({
+      // Enquanto esta chamada espera o gateway, a outra requisição é recusada e encerra o pagamento.
+      async createPixPayment() {
+        await prisma.payment.updateMany({ data: { status: "failed" } });
+        return { gatewayPaymentId: "payments_atrasado", pixCode: "PIX-ATRASADO" };
+      },
+      simulate: () => Promise.reject(new Error("não usado")),
+    });
+
+    const response = await pay(ana, orderId);
+
+    expect(response.body).toMatchObject({ status: "failed", pixCode: null });
+    await expect(prisma.payment.findFirstOrThrow()).resolves.toMatchObject({
+      status: "failed",
+      gatewayPaymentId: null,
     });
   });
 

@@ -6,10 +6,12 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { validateRequest } from "../http/validate-request.js";
 import { createPayment, getPayment } from "./payments.service.js";
 
-const idParamsSchema = z.object({ id: z.uuid("ID inválido") });
+// UUIDs em maiúsculas e minúsculas são o mesmo valor. O banco devolve em minúsculas, e o serviço compara
+// textos: sem converter, a chave repetida pareceria ser de outro pedido.
+const idParamsSchema = z.object({ id: z.uuid("ID inválido").toLowerCase() });
 
 const idempotencySchema = z.object({
-  "Idempotency-Key": z.uuid("Envie um UUID no header Idempotency-Key"),
+  "Idempotency-Key": z.uuid("Envie um UUID no header Idempotency-Key").toLowerCase(),
 });
 
 /** Rotas de pagamentos. Todas exigem login. */
