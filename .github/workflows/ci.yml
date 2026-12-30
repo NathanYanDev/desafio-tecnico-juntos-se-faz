@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Um push novo no mesmo branch cancela a execução anterior, que já não interessa.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, tipos, testes e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # Os testes criam o próprio banco neste servidor. Usuário e senha são os do ambiente local.
+      postgres: &postgres
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: loja
+          POSTGRES_PASSWORD: loja
+          POSTGRES_DB: loja
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U loja -d loja"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      # O Next exige o endereço da API para montar o rewrite. No build, ela não é chamada.
+      API_URL: http://localhost:4000
+    steps:
+      - uses: actions/checkout@v7
+      # A versão do pnpm vem do campo `packageManager` do package.json.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm --filter @loja/web build
+
+  e2e:
+    name: Compra no navegador
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres: *postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @loja/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e

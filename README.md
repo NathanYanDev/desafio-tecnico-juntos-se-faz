@@ -191,6 +191,11 @@ pnpm test:e2e
 Ele sobe os serviços sozinho, com o banco próprio `loja_e2e`. Encerre o `pnpm dev` antes, porque as portas
 são as mesmas. Para usar outro servidor PostgreSQL, defina `E2E_DATABASE_URL`.
 
+### Integração contínua
+
+A cada push na `main` e em pull requests, o GitHub Actions roda lint, typecheck, testes com PostgreSQL,
+build do site e o teste de ponta a ponta. A configuração fica em `.github/workflows/ci.yml`.
+
 ## Site
 
 | Tela                    | O que faz                                                               |
@@ -415,6 +420,7 @@ Cada resposta traz um `X-Request-Id`, que também aparece no log da requisição
 | `pnpm test`      | Roda os testes de todos os apps             |
 | `pnpm test:e2e`  | Roda o teste de ponta a ponta no navegador  |
 | `pnpm typecheck` | Verifica os tipos de todos os apps          |
+| `pnpm lint`      | Procura erros comuns com o ESLint           |
 
 Banco de dados, com `pnpm --filter @loja/api <comando>`:
 
